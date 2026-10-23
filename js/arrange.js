@@ -1119,5 +1119,12 @@
     };
   }
 
-  Object.assign(JZ, { arrange, jazzify, ARRANGE_DEFAULTS: DEFAULTS, GM });
+  // 피아노 솔로 편곡(piano.js) 등 다른 모듈이 쓰는 내부 도구
+  const ARR = {
+    jazzify, introChords, makeChordAt, melodyIn, clash, fam, fitType,
+    chordTonesAbs, inScale, scaleStep, nearestChordTone, chooseNext, line,
+    varyMelody, motifsFrom, improvise, voicingsFor, chooseVoicing, swingTime, applyFeel,
+  };
+
+  Object.assign(JZ, { arrange, jazzify, ARRANGE_DEFAULTS: DEFAULTS, GM, ARR });
 })(typeof window !== 'undefined' ? window : globalThis);

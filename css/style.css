@@ -167,10 +167,10 @@ h2 { font-size: 15px; font-weight: 700; margin: 0; }
 .style-list {
   clear: both;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr));
   gap: 8px;
 }
-@media (max-width: 1180px) { .style-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1180px) { .style-list { grid-template-columns: repeat(var(--cols-mid, 4), minmax(0, 1fr)); } }
 
 .style-list label {
   position: relative;
@@ -359,4 +359,245 @@ select:hover { border-color: var(--paper); }
 
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
+}
+
+/* ---------- 작곡 버튼, 다시 작곡 ---------- */
+
+.drop-foot { margin-top: auto; padding-top: 20px; display: flex; flex-direction: column; gap: 16px; }
+.drop-foot .demos { margin-top: 0; padding-top: 0; }
+.compose-btn {
+  align-self: flex-start;
+  background: var(--sleeve-deep);
+  color: var(--accent);
+  border: 0;
+  border-radius: 3px;
+  padding: 10px 16px 11px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.compose-btn:hover { background: var(--sleeve); }
+.recompose { margin-top: 16px; align-self: flex-start; }
+
+/* ---------- 저장 메뉴 ---------- */
+
+.menu-wrap { position: relative; }
+.save-btn::after {
+  content: "";
+  display: inline-block;
+  margin-left: 8px;
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  vertical-align: -1px;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 250px;
+  background: var(--paper);
+  color: var(--sleeve-deep);
+  border-radius: 4px;
+  padding: 6px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+  display: grid;
+  gap: 2px;
+}
+.menu button {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  border-radius: 3px;
+  cursor: pointer;
+  color: inherit;
+}
+.menu button span { font-size: 12.5px; opacity: 0.68; }
+.menu button:hover, .menu button:focus-visible { background: rgba(16, 24, 40, 0.08); outline: none; }
+.menu [data-export="source"] { border-top: 1px solid rgba(16, 24, 40, 0.14); margin-top: 4px; padding-top: 12px; }
+
+/* ---------- 편곡 방식 탭 ---------- */
+
+.modes { padding: 20px 32px 0; }
+.mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--sleeve-line);
+  border-radius: 4px;
+  overflow: hidden;
+  max-width: 760px;
+}
+.mode-tabs button {
+  background: transparent;
+  border: 0;
+  padding: 14px 18px 15px;
+  text-align: left;
+  cursor: pointer;
+  display: grid;
+  gap: 3px;
+}
+.mode-tabs button + button { border-left: 1px solid var(--sleeve-line); }
+.mode-tabs b { font-family: var(--display); font-weight: 800; font-size: 27px; line-height: 1; }
+.mode-tabs span { font-size: 13px; color: var(--muted); }
+.mode-tabs button:hover { background: rgba(238, 241, 244, 0.05); }
+.mode-tabs button[aria-selected="true"] { background: var(--paper); color: var(--sleeve-deep); }
+.mode-tabs button[aria-selected="true"] span { color: var(--sleeve-deep); opacity: 0.7; }
+.mode-tabs button:disabled { opacity: 0.45; cursor: not-allowed; }
+body[data-mode="piano"] .band-only { display: none !important; }
+
+/* ---------- 악기 소리와 이퀄라이저 ---------- */
+
+.sound {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  border-bottom: 1px solid var(--sleeve-line);
+}
+.sound-sets { padding: 24px 24px 28px 32px; border-right: 1px solid var(--sleeve-line); }
+.section-sub { margin: 4px 0 14px; font-size: 13px; color: var(--muted); }
+.set-list { display: grid; gap: 8px; }
+.set-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--sleeve-line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.set-card input { position: absolute; opacity: 0; pointer-events: none; }
+.set-card small { font-size: 12px; color: var(--muted); align-self: center; font-variant-numeric: tabular-nums; }
+.set-card span { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.set-card:hover { border-color: var(--paper); }
+.set-card:has(input:checked) { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); background: rgba(238, 241, 244, 0.04); }
+.set-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.eq-panel { padding: 24px 32px 24px 24px; min-width: 0; display: flex; flex-direction: column; }
+.eq-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.eq-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.eq-preset { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.eq-preset select { width: auto; min-width: 140px; }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.switch input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--sleeve-line);
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--paper);
+  transition: transform 0.2s;
+}
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { transform: translateX(16px); background: var(--sleeve-deep); }
+.ghost.small { padding: 5px 11px; font-size: 13px; }
+.eq-canvas {
+  width: 100%;
+  height: 280px;
+  display: block;
+  background: var(--sleeve-deep);
+  border-radius: 4px;
+  touch-action: none;
+}
+.eq-foot { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+.eq-readout { margin: 0; display: flex; gap: 14px; flex-wrap: wrap; font-variant-numeric: tabular-nums; font-size: 14px; min-height: 22px; }
+.eq-readout b { color: var(--accent); }
+.eq-foot .hint { margin: 0; max-width: 470px; }
+
+/* ---------- 크레딧 ---------- */
+
+.credits { padding: 18px 32px 44px; color: var(--muted); font-size: 13px; }
+.credits summary { cursor: pointer; font-weight: 500; }
+.credits ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 5px; }
+.credits li b { color: var(--paper); font-weight: 500; }
+.credits a { color: var(--paper); }
+
+/* ---------- 대화 상자 ---------- */
+
+dialog {
+  border: 0;
+  border-radius: 6px;
+  padding: 26px 28px 24px;
+  width: min(580px, calc(100vw - 32px));
+  background: var(--sleeve-deep);
+  color: var(--paper);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+dialog::backdrop { background: rgba(8, 12, 20, 0.62); }
+dialog h2 { font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1; margin-bottom: 8px; }
+.dialog-sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+.mood-list { border: 0; padding: 0; margin: 0 0 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mood-list legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
+.mood-list label {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--sleeve-line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.mood-list label b { font-family: var(--display); font-weight: 800; font-size: 23px; line-height: 1.05; }
+.mood-list label span { font-size: 12px; color: var(--muted); }
+.mood-list input { position: absolute; opacity: 0; pointer-events: none; }
+.mood-list label:hover { border-color: var(--paper); }
+.mood-list label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--sleeve-deep); }
+.mood-list label:has(input:checked) span { color: var(--sleeve-deep); opacity: 0.75; }
+.mood-list label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dialog-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 22px; }
+.dialog-grid fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dialog-grid legend, .field { font-weight: 700; padding: 0; }
+.dialog-grid legend { margin-bottom: 8px; }
+.field { display: grid; gap: 8px; align-content: start; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 26px; }
+.primary {
+  background: var(--accent);
+  color: var(--sleeve-deep);
+  border: 0;
+  border-radius: 3px;
+  padding: 10px 22px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.primary:hover { filter: brightness(1.06); }
+.progress { height: 8px; background: var(--sleeve-line); border-radius: 4px; overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+.pg-pct { margin: 8px 0 0; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 1100px) {
+  .sound { grid-template-columns: 1fr; }
+  .sound-sets { border-right: 0; border-bottom: 1px solid var(--sleeve-line); }
+  .set-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}
+
+@media (max-width: 860px) {
+  .modes { padding: 14px 16px 0; }
+  .mode-tabs b { font-size: 21px; }
+  .mode-tabs button { padding: 12px 14px; }
+  .sound-sets { padding: 20px 16px; }
+  .eq-panel { padding: 20px 16px; }
+  .eq-canvas { height: 220px; }
+  .mood-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dialog-grid { grid-template-columns: 1fr; }
+  dialog { padding: 22px 18px 18px; }
+  .credits { padding: 16px 16px 36px; }
+  .menu { position: fixed; top: auto; left: 16px; right: 16px; bottom: 16px; }
 }

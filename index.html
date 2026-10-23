@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MusicGen Jazz</title>
+  <title>MusicGen</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -15,20 +15,24 @@
       <p class="brand" id="brand">MusicGen</p>
       <h1 id="song-title">MusicGen</h1>
       <dl class="facts" id="facts"></dl>
+      <button type="button" class="ghost recompose" id="recompose" hidden>같은 설정으로 다시 작곡</button>
     </div>
-    <div class="drop" id="drop" tabindex="0" role="button" aria-label="MIDI 파일 고르기">
-      <p class="drop-main">MIDI 파일을 여기에 놓으세요</p>
-      <p class="drop-sub">또는 눌러서 파일 고르기 (.mid, .midi)</p>
-      <input type="file" id="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
-      <div class="demos">
-        <span>데모 곡</span>
-        <div id="demo-list"></div>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="MIDI 또는 오디오 파일 고르기">
+      <p class="drop-main">MIDI나 오디오 파일을 여기에 놓으세요</p>
+      <p class="drop-sub">MIDI, WAV, MP3, M4A를 받습니다. 눌러서 고를 수도 있어요.</p>
+      <input type="file" id="file" accept=".mid,.midi,.wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*" hidden>
+      <div class="drop-foot">
+        <button type="button" class="compose-btn" id="open-compose">새 곡 작곡하기</button>
+        <div class="demos">
+          <span>데모 곡</span>
+          <div id="demo-list"></div>
+        </div>
       </div>
     </div>
   </header>
 
   <div class="transport">
-    <button class="play" id="play" type="button" aria-label="재즈 편곡 재생">
+    <button class="play" id="play" type="button" aria-label="편곡 재생">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M7 4.5v15l13-7.5z"/></svg>
     </button>
     <div class="now-playing">
@@ -38,13 +42,32 @@
     <div class="transport-actions">
       <button type="button" class="ghost" id="original">원곡 듣기</button>
       <button type="button" class="ghost" id="reroll">새 변주 만들기</button>
-      <button type="button" class="ghost" id="export">MIDI로 저장</button>
+      <div class="menu-wrap">
+        <button type="button" class="ghost save-btn" id="export" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu">저장</button>
+        <div class="menu" id="export-menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-export="midi"><b>편곡을 MIDI로</b><span>.mid, 악기별 트랙</span></button>
+          <button type="button" role="menuitem" data-export="wav"><b>편곡을 WAV로</b><span>무손실 오디오, 파일이 큼</span></button>
+          <button type="button" role="menuitem" data-export="mp3"><b>편곡을 MP3로</b><span>192kbps 오디오</span></button>
+          <button type="button" role="menuitem" data-export="source" id="export-source" hidden><b id="export-source-label">원곡을 MIDI로</b><span id="export-source-sub">.mid</span></button>
+        </div>
+      </div>
     </div>
-    <p class="status" id="status" role="status"></p>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
 
+  <nav class="modes" aria-label="편곡 방식">
+    <div class="mode-tabs" role="tablist">
+      <button type="button" role="tab" id="tab-band" data-mode="band" aria-selected="true">
+        <b>밴드 편곡</b><span>멜로디, 반주, 베이스, 드럼</span>
+      </button>
+      <button type="button" role="tab" id="tab-piano" data-mode="piano" aria-selected="false">
+        <b>피아노 솔로</b><span>두 손으로 치는 완전한 피아노곡</span>
+      </button>
+    </div>
+  </nav>
+
   <fieldset class="styles">
-    <legend>편곡 스타일</legend>
+    <legend id="styles-legend">편곡 스타일</legend>
     <div class="style-list" id="style-list"></div>
   </fieldset>
 
@@ -78,7 +101,7 @@
       <fieldset class="control seg" id="form">
         <legend>구성</legend>
         <label><input type="radio" name="form" value="head">테마만</label>
-        <label><input type="radio" name="form" value="solo" checked>테마 + 솔로</label>
+        <label><input type="radio" name="form" value="solo" checked><span id="form-solo-label">테마 + 솔로</span></label>
       </fieldset>
       <fieldset class="control seg" id="bass">
         <legend>베이스</legend>
@@ -87,11 +110,11 @@
         <label><input type="radio" name="bass" value="two">투필</label>
       </fieldset>
       <fieldset class="control parts" id="parts">
-        <legend>들을 악기</legend>
-        <label class="part-melody"><input type="checkbox" value="melody" checked>멜로디</label>
-        <label class="part-comp"><input type="checkbox" value="comp" checked>컴핑</label>
-        <label class="part-bass"><input type="checkbox" value="bass" checked>베이스</label>
-        <label class="part-drums"><input type="checkbox" value="drums" checked>드럼</label>
+        <legend>들을 파트</legend>
+        <label class="part-melody"><input type="checkbox" value="melody" checked><span data-band="멜로디" data-piano="오른손">멜로디</span></label>
+        <label class="part-comp"><input type="checkbox" value="comp" checked><span data-band="컴핑" data-piano="왼손">컴핑</span></label>
+        <label class="part-bass band-only"><input type="checkbox" value="bass" checked><span>베이스</span></label>
+        <label class="part-drums band-only"><input type="checkbox" value="drums" checked><span>드럼</span></label>
       </fieldset>
     </aside>
 
@@ -105,16 +128,98 @@
         <div class="roll-spacer"></div>
       </div>
       <p class="legend">
-        <span class="k melody">멜로디</span><span class="k comp">컴핑</span><span class="k bass">베이스</span><span class="k original">원곡</span>
-        <span class="k added">노란 코드는 리하모니로 바뀐 코드</span>
+        <span class="k melody" data-band="멜로디" data-piano="오른손">멜로디</span>
+        <span class="k comp" data-band="컴핑" data-piano="왼손">컴핑</span>
+        <span class="k bass band-only">베이스</span>
+        <span class="k original">원곡</span>
+        <span class="k added">강조색 코드는 리하모니로 바뀐 코드</span>
       </p>
     </section>
   </main>
+
+  <section class="sound" aria-label="소리">
+    <div class="sound-sets">
+      <h2>악기 소리</h2>
+      <p class="section-sub">모두 무료 라이선스 샘플입니다. 처음 고를 때 한 번만 받아요.</p>
+      <div class="set-list" id="set-list" role="radiogroup" aria-label="악기 소리 세트"></div>
+    </div>
+    <div class="eq-panel">
+      <div class="eq-head">
+        <h2>이퀄라이저</h2>
+        <div class="eq-tools">
+          <label class="eq-preset">프리셋
+            <select id="eq-preset"></select>
+          </label>
+          <label class="switch"><input type="checkbox" id="eq-on" checked><span>켜기</span></label>
+          <button type="button" class="ghost small" id="eq-reset">초기화</button>
+        </div>
+      </div>
+      <canvas class="eq-canvas" id="eq-canvas" tabindex="0" aria-label="이퀄라이저. 왼쪽 오른쪽 화살표로 밴드를 고르고 위아래 화살표로 높낮이, Shift와 화살표로 주파수를 바꿉니다."></canvas>
+      <div class="eq-foot">
+        <p class="eq-readout" id="eq-readout" aria-live="polite"></p>
+        <p class="hint">손잡이를 끌어 조절하고, 휠로 폭을, 두 번 눌러 0으로 되돌립니다. 저장하는 WAV·MP3에도 그대로 들어갑니다.</p>
+      </div>
+    </div>
+  </section>
 
   <section class="chart" aria-label="코드 차트">
     <h2>코드 차트 <span>마디를 누르면 거기서부터 재생합니다</span></h2>
     <div id="chart"></div>
   </section>
+
+  <footer class="credits">
+    <details>
+      <summary>사용한 소리와 라이선스</summary>
+      <ul id="credits"></ul>
+    </details>
+  </footer>
+
+  <dialog id="compose-dialog" aria-labelledby="compose-title">
+    <form method="dialog" id="compose-form">
+      <h2 id="compose-title">새 곡 작곡</h2>
+      <p class="dialog-sub">분위기와 길이를 고르면 멜로디와 코드를 새로 짓습니다. 만든 곡은 지금 고른 밴드 스타일이나 피아노 장르로 바로 편곡돼요.</p>
+      <fieldset class="mood-list" id="mood-list">
+        <legend>분위기</legend>
+      </fieldset>
+      <div class="dialog-grid">
+        <label class="field">조성
+          <select id="c-key">
+            <option value="auto">자동</option>
+          </select>
+        </label>
+        <fieldset class="seg" id="c-mode">
+          <legend>장조·단조</legend>
+          <label><input type="radio" name="c-mode" value="auto" checked>분위기대로</label>
+          <label><input type="radio" name="c-mode" value="major">장조</label>
+          <label><input type="radio" name="c-mode" value="minor">단조</label>
+        </fieldset>
+        <fieldset class="seg" id="c-meter">
+          <legend>박자</legend>
+          <label><input type="radio" name="c-meter" value="4" checked>4/4</label>
+          <label><input type="radio" name="c-meter" value="3">3/4 왈츠</label>
+        </fieldset>
+        <fieldset class="seg" id="c-bars">
+          <legend>길이</legend>
+          <label><input type="radio" name="c-bars" value="16">16마디</label>
+          <label><input type="radio" name="c-bars" value="32" checked>32마디</label>
+        </fieldset>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="c-cancel">취소</button>
+        <button type="submit" class="primary" id="c-go">작곡하기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="progress-dialog" aria-labelledby="pg-title">
+    <h2 id="pg-title">작업 중</h2>
+    <p class="dialog-sub" id="pg-msg"></p>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pg-bar-wrap"><i id="pg-bar"></i></div>
+    <p class="pg-pct" id="pg-pct">0%</p>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="pg-cancel">취소</button>
+    </div>
+  </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.js"></script>
@@ -122,8 +227,12 @@
   <script src="js/styles.js"></script>
   <script src="js/analyze.js"></script>
   <script src="js/arrange.js"></script>
+  <script src="js/piano.js"></script>
+  <script src="js/compose.js"></script>
   <script src="js/demos.js"></script>
+  <script src="js/eq.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/transcribe.js"></script>
   <script src="js/roll.js"></script>
   <script src="js/app.js"></script>
 </body>

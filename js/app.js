@@ -1,48 +1,110 @@
-// 화면 연결: 파일 불러오기, 설정, 재생, 내보내기.
+// 화면 연결: 불러오기(MIDI·오디오·작곡), 편곡 방식과 스타일, 재생, 악기 소리, 이퀄라이저, 저장.
 (function () {
   const JZ = window.JZ;
   const $ = (id) => document.getElementById(id);
+  // 보는 사람 브라우저에만 남기는 편의 설정 (악기 세트, 이퀄라이저, 마지막 작곡 설정)
+  const store = {
+    get(k, d) {
+      try {
+        const v = localStorage.getItem('musicgen.' + k);
+        return v == null ? d : JSON.parse(v);
+      } catch (e) {
+        return d;
+      }
+    },
+    set(k, v) {
+      try { localStorage.setItem('musicgen.' + k, JSON.stringify(v)); } catch (e) { /* 저장 못 해도 동작은 그대로 */ }
+    },
+  };
 
   const state = {
+    input: null,
     song: null,
     arr: null,
     seed: 1,
-    mode: null, // 'jazz' | 'original' | null
-    opts: { style: 'swing', swing: 0.6, impro: 0.55, harmony: 'tension', form: 'solo', bass: 'auto', tempo: 120 },
+    source: null, // 'demo' | 'midi' | 'audio' | 'composed'
+    audio: null, // 오디오로 들어온 곡의 원본 소리
+    composeOpts: null,
+    playing: null, // 'arr' | 'original' | null
+    mode: 'band', // 'band' | 'piano'
+    timeScale: 1,
+    opts: { style: 'swing', genre: 'popballad', swing: 0.6, impro: 0.55, harmony: 'tension', form: 'solo', bass: 'auto', tempo: 120 },
   };
-  // 원곡 템포를 스타일에 맞춘다 (필요하면 박 단위를 2배·절반으로 바꿔 실제 빠르기는 유지)
-  function fitTempo() {
-    const fit = JZ.fitTempo(state.song.bpm, JZ.STYLES[state.opts.style]);
-    state.timeScale = fit.factor;
-    $('tempo').value = fit.tempo;
-  }
   const player = new JZ.Player();
-  const roll = new JZ.Roll($('roll'), $('roll-canvas'), (beat) => playJazz(beat));
+  const roll = new JZ.Roll($('roll'), $('roll-canvas'), (beat) => playArr(beat));
   let chart = null;
+  let busy = false;
+  const pianoGenres = () => JZ.PIANO_GENRES || {};
+  const currentDef = () => (state.mode === 'piano' ? pianoGenres()[state.opts.genre] : JZ.STYLES[state.opts.style]);
+  const fmtTime = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  const safeName = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '_').trim() || 'musicgen';
+  // 받침 유무에 따라 조사 고르기 (포근한 오후를, 노을빛 정류장을)
+  const josa = (word, withF, withoutF) => {
+    const c = String(word).trim().slice(-1).charCodeAt(0);
+    if (c < 0xac00 || c > 0xd7a3) return withF + '(' + withoutF + ')';
+    return (c - 0xac00) % 28 ? withF : withoutF;
+  };
 
-  // ---------- 상태 표시 ----------
+  // ---------- 상태 표시와 진행 창 ----------
 
   function setStatus(text, isError) {
     $('status').textContent = text;
     $('status').classList.toggle('error', !!isError);
   }
 
-  const fmtTime = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  const progress = {
+    cancelled: false,
+    open(title, msg) {
+      this.cancelled = false;
+      $('pg-title').textContent = title;
+      $('pg-msg').textContent = msg;
+      this.set(0);
+      if (!$('progress-dialog').open) $('progress-dialog').showModal();
+    },
+    set(p, msg) {
+      const pct = Math.max(0, Math.min(100, Math.round(p * 100)));
+      $('pg-bar').style.width = pct + '%';
+      $('pg-bar-wrap').setAttribute('aria-valuenow', String(pct));
+      $('pg-pct').textContent = pct + '%';
+      if (msg) $('pg-msg').textContent = msg;
+    },
+    close() {
+      if ($('progress-dialog').open) $('progress-dialog').close();
+    },
+  };
+  $('pg-cancel').addEventListener('click', () => {
+    progress.cancelled = true;
+    progress.close();
+    setStatus('작업을 취소했습니다.');
+  });
+  $('progress-dialog').addEventListener('cancel', () => {
+    progress.cancelled = true;
+    setStatus('작업을 취소했습니다.');
+  });
+
+  // ---------- 제목과 곡 정보 ----------
 
   function renderFacts() {
     const { song, arr } = state;
-    const items = [
-      ['조성', JZ.keyName(song.key)],
-      ['박자', `${song.meter}/4`],
-      ['원곡', `${song.bars}마디, ${song.bpm} BPM`],
-      ['편곡', `${arr.bpm} BPM${state.timeScale === 2 ? ' (두 배 단위)' : state.timeScale === 0.5 ? ' (하프타임)' : ''}, ${fmtTime((arr.total * 60) / arr.bpm)}`],
-    ];
-    $('facts').innerHTML = items.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    const items = [];
+    if (state.source === 'composed' && song.composed) items.push(['작곡', (JZ.COMPOSE_MOODS[song.composed.mood] || {}).name || '새 곡']);
+    if (state.source === 'audio') items.push(['원본', '오디오에서 변환']);
+    items.push(['조성', JZ.keyName(song.key)], ['박자', `${song.meter}/4`], ['원곡', `${song.bars}마디, ${song.bpm} BPM`]);
+    const scale = state.timeScale === 2 ? ' (두 배 단위)' : state.timeScale === 0.5 ? ' (하프타임)' : '';
+    items.push(['편곡', `${arr.bpm} BPM${scale}, ${fmtTime((arr.total * 60) / arr.bpm)}`]);
+    $('facts').innerHTML = '';
+    for (const [k, v] of items) {
+      const d = document.createElement('div');
+      d.innerHTML = '<dt></dt><dd></dd>';
+      d.firstChild.textContent = k;
+      d.lastChild.textContent = v;
+      $('facts').appendChild(d);
+    }
   }
 
   function setTitle(name) {
     $('song-title').textContent = name;
-    document.title = `${name} — MusicGen Jazz`;
+    document.title = `${name} — MusicGen`;
     fitTitle();
   }
 
@@ -61,13 +123,15 @@
 
   // ---------- 곡 불러오기 ----------
 
-  function loadInput(input) {
-    const song = JZ.analyze(input);
-    if (!song.melody.length) throw new Error('멜로디로 쓸 음을 찾지 못했습니다.');
+  function useSong(song, input, source, audio = null) {
     stop();
     state.input = input;
     state.song = song;
+    state.source = source;
+    state.audio = audio;
     state.seed = 1;
+    $('recompose').hidden = source !== 'composed';
+    updateSourceExport();
     fitTempo();
     syncOutputs();
     readOpts();
@@ -76,22 +140,151 @@
     regenerate();
   }
 
+  function loadInput(input, source) {
+    const song = JZ.analyze(input);
+    if (!song.melody.length) throw new Error('멜로디로 쓸 음을 찾지 못했습니다.');
+    useSong(song, input, source, input.audio || null);
+  }
+
+  async function loadFile(file) {
+    if (JZ.AUDIO_EXT.test(file.name)) return loadAudio(file);
+    if (!/\.(mid|midi)$/i.test(file.name)) {
+      setStatus('MIDI(.mid)나 오디오(.wav .mp3 .m4a) 파일만 불러올 수 있습니다.', true);
+      return;
+    }
+    try {
+      const midi = new Midi(await file.arrayBuffer());
+      loadInput(JZ.fromMidi(midi, file.name.replace(/\.(mid|midi)$/i, '')), 'midi');
+      markDemo(null);
+      setStatus(`${currentDef().name}(으)로 편곡했습니다. 멜로디는 ${describeMelody()}. 다르면 왼쪽 '멜로디 트랙'에서 고르세요.`);
+    } catch (e) {
+      console.error(e);
+      setStatus(e.message && /[가-힣]/.test(e.message) ? e.message : '이 파일은 MIDI로 읽을 수 없습니다. 다른 .mid 파일로 시도해 보세요.', true);
+    }
+  }
+
+  async function loadAudio(file) {
+    if (busy) return;
+    busy = true;
+    stop();
+    progress.open('오디오를 MIDI로 바꾸는 중', '음을 하나하나 찾고 있습니다. 처음 한 번은 변환 모델을 받아요.');
+    const span = { decode: [0, 0.05], model: [0.05, 0.15], transcribe: [0.15, 0.95], beat: [0.95, 1] };
+    const msg = { decode: '오디오를 읽는 중…', model: '변환 모델을 준비하는 중… (처음 한 번만)', transcribe: '음을 찾는 중…', beat: '템포와 박을 맞추는 중…' };
+    try {
+      const input = await JZ.transcribeAudio(file, ({ stage, p }) => {
+        const [a, b] = span[stage];
+        progress.set(a + (b - a) * p, msg[stage]);
+      });
+      if (progress.cancelled) return;
+      loadInput(input, 'audio');
+      markDemo(null);
+      setStatus(`오디오를 MIDI로 바꿨습니다. 음표 ${input.notes.length}개, 템포는 ${input.bpm} BPM으로 추정했어요. '원곡 듣기'는 원본 오디오를, 저장 메뉴의 '바꾼 MIDI'는 변환 결과를 줍니다.`);
+    } catch (e) {
+      console.error(e);
+      if (!progress.cancelled) setStatus(e.message || '오디오를 바꾸지 못했습니다.', true);
+    } finally {
+      progress.close();
+      busy = false;
+    }
+  }
+
+  function loadDemo(id) {
+    loadInput(JZ.demoInput(id), 'demo');
+    markDemo(id);
+  }
+
+  function markDemo(id) {
+    for (const b of $('demo-list').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
+  }
+
+  function updateSourceExport() {
+    const show = state.source === 'audio' || state.source === 'composed';
+    $('export-source').hidden = !show;
+    $('export-source-label').textContent = state.source === 'audio' ? '오디오를 바꾼 MIDI' : '작곡한 곡을 MIDI로';
+    $('export-source-sub').textContent = state.source === 'audio' ? '.mid, 편곡 전 변환 결과' : '.mid, 멜로디와 코드';
+  }
+
+  // ---------- 작곡 ----------
+
+  const KEY_NAMES = ['C', 'C#/Db', 'D', 'Eb', 'E', 'F', 'F#/Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+  function buildComposer() {
+    if (!JZ.compose || !JZ.COMPOSE_MOODS) {
+      $('open-compose').hidden = true;
+      return;
+    }
+    const saved = store.get('compose', {});
+    const list = $('mood-list');
+    Object.entries(JZ.COMPOSE_MOODS).forEach(([key, m], i) => {
+      const l = document.createElement('label');
+      l.innerHTML = '<input type="radio" name="c-mood"><b></b><span></span>';
+      const input = l.querySelector('input');
+      input.value = key;
+      input.checked = saved.mood ? saved.mood === key : i === 0;
+      l.querySelector('b').textContent = m.name;
+      l.querySelector('span').textContent = m.blurb || '';
+      list.appendChild(l);
+    });
+    KEY_NAMES.forEach((n, pc) => $('c-key').appendChild(new Option(n, String(pc))));
+    if (saved.tonic != null) $('c-key').value = String(saved.tonic);
+    for (const [name, v] of [['c-mode', saved.mode || 'auto'], ['c-meter', String(saved.meter || 4)], ['c-bars', String(saved.bars || 32)]]) {
+      const r = document.querySelector(`input[name="${name}"][value="${v}"]`);
+      if (r) r.checked = true;
+    }
+  }
+
+  function readComposer() {
+    const val = (name) => (document.querySelector(`input[name="${name}"]:checked`) || {}).value;
+    const key = $('c-key').value;
+    const mode = val('c-mode');
+    return {
+      mood: val('c-mood'),
+      tonic: key === 'auto' ? null : Number(key),
+      mode: mode === 'auto' ? null : mode,
+      meter: Number(val('c-meter')),
+      bars: Number(val('c-bars')),
+      tempo: null,
+    };
+  }
+
+  function composeSong(opts) {
+    const seed = Math.floor(Math.random() * 1e9);
+    const song = JZ.compose({ ...opts, seed });
+    state.composeOpts = opts;
+    store.set('compose', opts);
+    useSong(song, null, 'composed');
+    markDemo(null);
+    const mood = (JZ.COMPOSE_MOODS[opts.mood] || {}).name || '';
+    setStatus(`새 곡 "${song.name}"${josa(song.name, '을', '를')} 지었습니다 (${mood}, ${JZ.keyName(song.key)}, ${song.bars}마디). 스타일이나 피아노 장르를 바꿔 가며 들어 보세요.`);
+  }
+
+  $('open-compose').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('compose-dialog').showModal();
+  });
+  $('c-cancel').addEventListener('click', () => $('compose-dialog').close());
+  $('compose-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    $('compose-dialog').close();
+    composeSong(readComposer());
+  });
+  $('recompose').addEventListener('click', () => state.composeOpts && composeSong(state.composeOpts));
+
   // ---------- 멜로디 트랙 ----------
 
   const trackLabel = (id) => {
-    const t = (state.input.tracks || [])[id] || {};
+    const t = ((state.input && state.input.tracks) || [])[id] || {};
     const name = t.name && t.name !== t.instrument ? t.name : '';
     return `${id + 1}번 ${[name, t.instrument].filter(Boolean).join(' / ') || '트랙'}`;
   };
 
   function describeMelody() {
-    const ids = state.song.melodyTracks;
-    if (!ids.length) return '';
+    const ids = state.song.melodyTracks || [];
+    if (!ids.length) return '하나뿐인 트랙';
     const [main, ...rest] = ids;
     return rest.length ? `${trackLabel(main)}, 빈 곳은 ${rest.map((id) => trackLabel(id).split(' ')[0]).join('·')} 트랙으로 채움` : trackLabel(main);
   }
 
-  // 트랙이 둘 이상이면 멜로디로 쓸 트랙을 직접 고를 수 있다
   function buildTrackPicker() {
     const ranking = state.song.trackRanking || [];
     const sel = $('melody-track');
@@ -112,89 +305,110 @@
     setStatus(`멜로디를 ${v === 'auto' ? '자동 선택' : trackLabel(Number(v))}(으)로 바꿨습니다.`);
   });
 
-  async function loadFile(file) {
-    if (!/\.(mid|midi)$/i.test(file.name)) {
-      setStatus('MIDI 파일(.mid, .midi)만 불러올 수 있습니다.', true);
-      return;
+  // ---------- 편곡 방식과 스타일 ----------
+
+  function setModeTab(mode) {
+    if (mode === 'piano' && !JZ.arrangePiano) return;
+    state.mode = mode;
+    document.body.dataset.mode = mode;
+    for (const t of document.querySelectorAll('.mode-tabs [role="tab"]')) t.setAttribute('aria-selected', String(t.dataset.mode === mode));
+    $('styles-legend').textContent = mode === 'piano' ? '피아노 장르' : '편곡 스타일';
+    $('form-solo-label').textContent = mode === 'piano' ? '테마 + 변주' : '테마 + 솔로';
+    for (const el of document.querySelectorAll('[data-band]')) el.textContent = el.dataset[mode];
+    buildStylePicker();
+    applyLook();
+  }
+
+  for (const t of document.querySelectorAll('.mode-tabs [role="tab"]')) {
+    t.addEventListener('click', () => {
+      setModeTab(t.dataset.mode);
+      setStatus(t.dataset.mode === 'piano' ? `피아노 솔로 (${currentDef().name})로 편곡했습니다.` : `밴드 편곡 (${currentDef().name})으로 돌아왔습니다.`);
+    });
+    t.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const next = t.dataset.mode === 'band' ? $('tab-piano') : $('tab-band');
+      next.focus();
+      next.click();
+    });
+  }
+
+  function buildStylePicker() {
+    const defs = state.mode === 'piano' ? pianoGenres() : JZ.STYLES;
+    const cur = state.mode === 'piano' ? state.opts.genre : state.opts.style;
+    const list = $('style-list');
+    list.innerHTML = '';
+    // 타일 수에 맞춰 줄을 고르게 (7개는 한 줄, 9개는 5+4, 중간 폭에서는 3×3)
+    const n = Object.keys(defs).length;
+    list.style.setProperty('--cols', String(n <= 7 ? n : Math.ceil(n / 2)));
+    list.style.setProperty('--cols-mid', String(n % 4 === 1 ? 3 : 4));
+    for (const [key, S] of Object.entries(defs)) {
+      const label = document.createElement('label');
+      label.innerHTML = '<input type="radio" name="style"><span class="st-name"></span>'
+        + `<span class="st-swatch" aria-hidden="true"><i style="background:${S.palette.sleeve}"></i><i style="background:${S.palette.accent}"></i></span>`
+        + '<span class="st-blurb"></span><span class="st-tempo"></span>';
+      const input = label.querySelector('input');
+      input.value = key;
+      input.checked = key === cur;
+      label.querySelector('.st-name').textContent = S.name;
+      label.querySelector('.st-blurb').textContent = S.blurb;
+      label.querySelector('.st-tempo').textContent = `${S.tempo[0]}–${S.tempo[1]} BPM`;
+      input.addEventListener('change', () => {
+        if (state.mode === 'piano') state.opts.genre = key;
+        else state.opts.style = key;
+        applyLook();
+        setStatus(`${S.name}${state.mode === 'piano' ? ' 피아노 솔로' : ' 스타일'}로 바꿨습니다.`);
+      });
+      list.appendChild(label);
     }
-    try {
-      const buf = await file.arrayBuffer();
-      const midi = new Midi(buf);
-      const name = file.name.replace(/\.(mid|midi)$/i, '');
-      loadInput(JZ.fromMidi(midi, name));
-      markDemo(null);
-      setStatus(`${JZ.STYLES[state.opts.style].name} 스타일로 편곡했습니다. 멜로디는 ${describeMelody()}. 다르면 왼쪽 '멜로디 트랙'에서 고르세요.`);
-    } catch (e) {
-      console.error(e);
-      setStatus(e.message && /[가-힣]/.test(e.message) ? e.message : '이 파일은 MIDI로 읽을 수 없습니다. 다른 .mid 파일로 시도해 보세요.', true);
-    }
   }
-
-  function loadDemo(id) {
-    loadInput(JZ.demoInput(id));
-    markDemo(id);
-  }
-
-  function markDemo(id) {
-    for (const b of $('demo-list').children) b.setAttribute('aria-pressed', String(b.dataset.id === id));
-  }
-
-  // ---------- 스타일 ----------
 
   // 스타일을 바꾸면 화면 색, 템포·스윙·화성·구성 기본값이 그 스타일에 맞게 바뀐다
-  function applyStyle(key) {
-    const S = JZ.STYLES[key];
-    state.opts.style = key;
-    const rootStyle = document.documentElement.style;
-    rootStyle.setProperty('--sleeve', S.palette.sleeve);
-    rootStyle.setProperty('--sleeve-deep', S.palette.deep);
-    rootStyle.setProperty('--accent', S.palette.accent);
-    rootStyle.setProperty('--bass', S.palette.bass);
-    $('brand').textContent = `MusicGen ${S.name} 편곡`;
-    $('swing').value = Math.round(S.swing * 100);
+  function applyLook() {
+    const S = currentDef();
+    if (!S) return;
+    const css = document.documentElement.style;
+    css.setProperty('--sleeve', S.palette.sleeve);
+    css.setProperty('--sleeve-deep', S.palette.deep);
+    css.setProperty('--accent', S.palette.accent);
+    css.setProperty('--bass', S.palette.bass);
+    $('brand').textContent = state.mode === 'piano' ? `MusicGen 피아노 솔로 ${S.name}` : `MusicGen ${S.name} 편곡`;
+    $('swing').value = Math.round((S.swing || 0) * 100);
     $('swing-hint').textContent = S.feel === 0.25 ? '16분음표 뒷박을 얼마나 늦춰 끈적하게 할지' : '8분음표 뒷박을 얼마나 늦춰 튕길지';
     if (state.song) fitTempo();
     for (const name of ['harmony', 'form']) {
       const r = document.querySelector(`input[name="${name}"][value="${S[name]}"]`);
       if (r) r.checked = true;
     }
-    // 워킹·투필 선택은 스윙 계열에서만 의미가 있다
-    $('bass').hidden = S.bass !== 'jazz';
-    for (const r of document.querySelectorAll('input[name="style"]')) r.checked = r.value === key;
+    // 워킹·투필 선택은 밴드 스윙에서만 의미가 있다
+    $('bass').hidden = state.mode !== 'band' || S.bass !== 'jazz';
     syncOutputs();
     readOpts();
     roll.setPalette();
     regenerate();
   }
 
-  function buildStylePicker() {
-    for (const [key, S] of Object.entries(JZ.STYLES)) {
-      const label = document.createElement('label');
-      label.innerHTML = `<input type="radio" name="style" value="${key}">`
-        + `<span class="st-name">${S.name}</span>`
-        + `<span class="st-swatch" aria-hidden="true"><i style="background:${S.palette.sleeve}"></i><i style="background:${S.palette.accent}"></i></span>`
-        + `<span class="st-blurb">${S.blurb}</span>`
-        + `<span class="st-tempo">${S.tempo[0]}–${S.tempo[1]} BPM</span>`;
-      label.querySelector('input').addEventListener('change', () => {
-        applyStyle(key);
-        setStatus(`${S.name} 스타일로 바꿨습니다.`);
-      });
-      $('style-list').appendChild(label);
-    }
+  // 원곡 템포를 스타일에 맞춘다 (필요하면 박 단위를 2배·절반으로 바꿔 실제 빠르기는 유지)
+  function fitTempo() {
+    const fit = JZ.fitTempo(state.song.bpm, currentDef());
+    state.timeScale = fit.factor;
+    $('tempo').value = fit.tempo;
   }
 
   // ---------- 편곡 ----------
 
+  const barStart = (beat) => Math.floor(Math.min(beat, state.arr.total - 1) / state.arr.meter) * state.arr.meter;
+
   function regenerate() {
     if (!state.song) return;
-    const resumeAt = state.mode === 'jazz' ? player.position() : null;
+    const resumeAt = state.playing === 'arr' ? player.position() : null;
     const song = JZ.rescale(state.song, state.timeScale);
-    state.arr = JZ.arrange(song, { ...state.opts, seed: state.seed });
+    const o = { ...state.opts, seed: state.seed };
+    state.arr = state.mode === 'piano' ? JZ.arrangePiano(song, o) : JZ.arrange(song, o);
     roll.setData(state.arr, song);
-    chart = JZ.renderChart($('chart'), state.arr, (beat) => playJazz(beat));
+    chart = JZ.renderChart($('chart'), state.arr, (beat) => playArr(beat));
     renderFacts();
     updateClock(null);
-    if (resumeAt != null) playJazz(Math.floor(Math.min(resumeAt, state.arr.total - 1) / state.arr.meter) * state.arr.meter);
+    if (resumeAt != null) playArr(barStart(resumeAt));
   }
 
   let regenTimer = null;
@@ -219,46 +433,50 @@
     }
   }
 
-  async function playJazz(fromBeat = 0) {
-    if (!state.arr) return;
+  async function playArr(fromBeat = 0) {
+    if (!state.arr || busy) return;
     await ensureAudio();
-    // 나일론 기타·일렉 베이스처럼 스타일에 필요한 샘플은 처음 쓸 때 받는다
-    const needs = state.arr.sound;
+    const arr = state.arr;
     $('play').disabled = true;
+    let missing = [];
     try {
-      await player.prepare(needs, (msg) => setStatus(msg));
+      missing = await player.prepare(arr, (msg) => setStatus(msg));
     } finally {
       $('play').disabled = false;
     }
-    if (state.arr.sound !== needs) return; // 받는 사이에 스타일이 바뀌었다
-    if ((needs.comp === 'nylon' && !player._nylon) || (needs.bass === 'electric' && !player._ebass)) {
-      setStatus('일부 악기 샘플을 받지 못해 비슷한 합성음으로 연주합니다.', true);
-    } else if (/불러오는 중/.test($('status').textContent)) setStatus('');
+    if (state.arr !== arr) return; // 받는 사이에 편곡이 바뀌었다
+    if (missing.length) setStatus(`${[...new Set(missing)].join(', ')} 샘플을 받지 못해 비슷한 합성음으로 연주합니다.`, true);
+    else if (/불러오는 중/.test($('status').textContent)) setStatus('');
     applyMutes();
-    player.play(state.arr, fromBeat);
-    setMode('jazz');
+    player.play(arr, fromBeat);
+    setPlaying('arr');
   }
 
   async function playOriginal() {
     if (!state.song) return;
     await ensureAudio();
+    if (state.source === 'audio' && state.audio) {
+      player.playAudio(state.audio);
+      setPlaying('original');
+      return;
+    }
     const song = state.song;
-    const notes = song.original.map((n) => ({ part: 'original', pitch: n.pitch, start: n.start, dur: n.dur, vel: Math.min(0.75, 0.2 + n.vel * 0.35) }));
+    const notes = song.original.map((n) => ({ part: 'original', pitch: n.pitch, start: n.start, dur: n.dur, vel: Math.min(0.75, 0.2 + (n.vel || 0.7) * 0.35) }));
     const total = Math.max(...notes.map((n) => n.start + n.dur));
     player.muted = {};
-    player.play({ bpm: song.bpm, total, notes }, 0);
-    setMode('original');
+    player.play({ bpm: song.bpm, total, notes, sound: { lead: 'piano' } }, 0);
+    setPlaying('original');
   }
 
   function stop() {
     player.stop();
-    setMode(null);
+    setPlaying(null);
   }
 
-  function setMode(mode) {
-    state.mode = mode;
-    $('play-icon').setAttribute('d', mode === 'jazz' ? 'M6 5h4.5v14H6zM13.5 5H18v14h-4.5z' : 'M7 4.5v15l13-7.5z');
-    $('play').setAttribute('aria-label', mode === 'jazz' ? '정지' : '재즈 편곡 재생');
+  function setPlaying(mode) {
+    state.playing = mode;
+    $('play-icon').setAttribute('d', mode === 'arr' ? 'M6 5h4.5v14H6zM13.5 5H18v14h-4.5z' : 'M7 4.5v15l13-7.5z');
+    $('play').setAttribute('aria-label', mode === 'arr' ? '정지' : '편곡 재생');
     $('original').setAttribute('aria-pressed', String(mode === 'original'));
     $('original').textContent = mode === 'original' ? '원곡 멈추기' : '원곡 듣기';
     if (!mode) {
@@ -268,7 +486,7 @@
     }
   }
 
-  player.onEnd = () => setMode(null);
+  player.onEnd = () => setPlaying(null);
 
   function applyMutes() {
     const muted = {};
@@ -292,7 +510,7 @@
   }
 
   function tick() {
-    if (state.mode === 'jazz') {
+    if (state.playing === 'arr') {
       const beat = player.position();
       roll.follow(beat);
       if (chart) chart.highlight(beat);
@@ -301,21 +519,186 @@
     requestAnimationFrame(tick);
   }
 
-  // ---------- 내보내기 ----------
+  // ---------- 악기 소리 ----------
 
-  function exportMidi() {
-    if (!state.arr) return;
-    const bytes = JZ.exportMidi(state.arr, applyMutes());
-    const blob = new Blob([bytes], { type: 'audio/midi' });
+  function buildSoundSets() {
+    const list = $('set-list');
+    for (const [key, S] of Object.entries(JZ.SOUND_SETS)) {
+      const label = document.createElement('label');
+      label.className = 'set-card';
+      label.innerHTML = '<input type="radio" name="soundset"><b></b><span></span><small></small>';
+      const input = label.querySelector('input');
+      input.value = key;
+      label.querySelector('b').textContent = S.name;
+      label.querySelector('span').textContent = S.blurb;
+      label.querySelector('small').textContent = S.size;
+      input.addEventListener('change', () => selectSoundSet(key, true));
+      list.appendChild(label);
+    }
+  }
+
+  function selectSoundSet(key, announce) {
+    player.setSoundSet(key);
+    store.set('soundset', key);
+    for (const r of document.querySelectorAll('input[name="soundset"]')) r.checked = r.value === key;
+    if (!announce) return;
+    const name = JZ.SOUND_SETS[key].name;
+    if (state.playing === 'arr') {
+      setStatus(`${name} 소리로 바꿨습니다.`);
+      playArr(barStart(player.position()));
+    } else setStatus(`${name} 소리로 바꿨습니다. 재생하면 필요한 소리를 받아요.`);
+  }
+
+  // ---------- 이퀄라이저 ----------
+
+  const eqUI = new JZ.EqualizerUI($('eq-canvas'), {
+    getAnalyser: () => player.analyser(),
+    isPlaying: () => !!state.playing,
+    readout: $('eq-readout'),
+    onChange: (eq) => {
+      player.setEQ(eq);
+      store.set('eq', eq);
+      $('eq-preset').value = presetOf(eq);
+    },
+  });
+
+  function presetOf(eq) {
+    for (const [key, p] of Object.entries(JZ.EQ_PRESETS)) {
+      const same = eq.bands.every((b, i) => Math.abs(b.gain - p.gains[i]) < 0.01 && b.freq === JZ.EQ_DEFAULT_BANDS[i].freq && b.q === JZ.EQ_DEFAULT_BANDS[i].q);
+      if (same) return key;
+    }
+    return 'custom';
+  }
+
+  function setEQ(eq) {
+    eqUI.set(eq);
+    player.setEQ(eq);
+    store.set('eq', eq);
+    $('eq-preset').value = presetOf(eq);
+    $('eq-on').checked = !eq.bypass;
+  }
+
+  function presetEQ(key) {
+    const p = JZ.EQ_PRESETS[key];
+    return { bands: JZ.EQ_DEFAULT_BANDS.map((b, i) => ({ ...b, gain: p.gains[i] })), bypass: !$('eq-on').checked };
+  }
+
+  function buildEQ() {
+    for (const [key, p] of Object.entries(JZ.EQ_PRESETS)) $('eq-preset').appendChild(new Option(p.name, key));
+    const custom = new Option('직접 조절', 'custom');
+    custom.disabled = true;
+    $('eq-preset').appendChild(custom);
+    const saved = store.get('eq', null);
+    const valid = saved && Array.isArray(saved.bands) && saved.bands.length === JZ.EQ_DEFAULT_BANDS.length;
+    setEQ(valid ? { bands: saved.bands.map((b, i) => ({ ...JZ.EQ_DEFAULT_BANDS[i], ...b, label: JZ.EQ_DEFAULT_BANDS[i].label })), bypass: !!saved.bypass } : presetEQ('flat'));
+    $('eq-preset').addEventListener('change', (e) => {
+      setEQ(presetEQ(e.target.value));
+      setStatus(`이퀄라이저를 '${JZ.EQ_PRESETS[e.target.value].name}'(으)로 맞췄습니다.`);
+    });
+    $('eq-on').addEventListener('change', (e) => setEQ({ ...eqUI.eq, bypass: !e.target.checked }));
+    $('eq-reset').addEventListener('click', () => setEQ(presetEQ('flat')));
+  }
+
+  // ---------- 저장 ----------
+
+  function fileBase() {
+    return safeName(`${state.arr.name}_${currentDef().name}`);
+  }
+
+  function download(blob, name) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${state.arr.name}_${state.arr.style}.mid`;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    setStatus(`${a.download}로 저장했습니다.`);
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
+
+  async function renderAudio(kind) {
+    if (busy || !state.arr) return;
+    busy = true;
+    stop();
+    try {
+      await ensureAudio();
+      const arr = state.arr;
+      const setName = JZ.SOUND_SETS[player.setKey].name;
+      progress.open(kind === 'wav' ? 'WAV로 저장하는 중' : 'MP3로 저장하는 중', `${setName} 소리와 지금 이퀄라이저로 곡 전체를 만듭니다. 곡 길이에 따라 수십 초 걸릴 수 있어요.`);
+      const buf = await player.render(arr, {
+        muted: applyMutes(),
+        onStatus: (msg) => progress.set(0, msg),
+        onProgress: (p) => progress.set(kind === 'mp3' ? p * 0.75 : p * 0.95, '소리를 만드는 중…'),
+      });
+      if (progress.cancelled) return;
+      let blob;
+      if (kind === 'wav') {
+        progress.set(0.97, '파일로 묶는 중…');
+        await new Promise((r) => setTimeout(r, 30));
+        blob = JZ.encodeWav(buf);
+      } else {
+        blob = await JZ.encodeMp3(buf, 192, (p) => progress.set(0.75 + 0.25 * p, 'MP3로 압축하는 중…'));
+      }
+      if (progress.cancelled) return;
+      const name = `${fileBase()}.${kind}`;
+      download(blob, name);
+      setStatus(`${name}로 저장했습니다 (${(blob.size / 1048576).toFixed(1)}MB).`);
+    } catch (e) {
+      console.error(e);
+      setStatus(e.message && /[가-힣]/.test(e.message) ? e.message : `${kind.toUpperCase()} 파일을 만들지 못했습니다. 다시 시도해 주세요.`, true);
+    } finally {
+      progress.close();
+      busy = false;
+    }
+  }
+
+  function doExport(kind) {
+    closeMenu();
+    if (!state.arr) return;
+    if (kind === 'midi') {
+      const name = `${fileBase()}.mid`;
+      download(new Blob([JZ.exportMidi(state.arr, applyMutes())], { type: 'audio/midi' }), name);
+      setStatus(`${name}로 저장했습니다.`);
+    } else if (kind === 'source') {
+      const name = safeName(`${state.song.name}${state.source === 'audio' ? '_변환' : ''}`) + '.mid';
+      download(new Blob([JZ.exportSongMidi(state.song, state.input && state.input.tracks)], { type: 'audio/midi' }), name);
+      setStatus(`${name}로 저장했습니다.`);
+    } else renderAudio(kind);
+  }
+
+  const menu = $('export-menu');
+  const menuItems = () => [...menu.querySelectorAll('[role="menuitem"]')].filter((b) => !b.hidden);
+  function openMenu() {
+    menu.hidden = false;
+    $('export').setAttribute('aria-expanded', 'true');
+    menuItems()[0].focus();
+  }
+  function closeMenu() {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    $('export').setAttribute('aria-expanded', 'false');
+  }
+  $('export').addEventListener('click', (e) => {
+    e.stopPropagation();
+    menu.hidden ? openMenu() : closeMenu();
+  });
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-export]');
+    if (b) doExport(b.dataset.export);
+  });
+  menu.addEventListener('keydown', (e) => {
+    const items = menuItems();
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+    } else if (e.key === 'Escape') {
+      closeMenu();
+      $('export').focus();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.menu-wrap')) closeMenu();
+  });
 
   // ---------- 설정 ----------
 
@@ -356,26 +739,26 @@
     roll.draw();
   });
 
-  $('play').addEventListener('click', () => (state.mode === 'jazz' ? stop() : playJazz(0)));
-  $('original').addEventListener('click', () => (state.mode === 'original' ? stop() : playOriginal()));
+  $('play').addEventListener('click', () => (state.playing === 'arr' ? stop() : playArr(0)));
+  $('original').addEventListener('click', () => (state.playing === 'original' ? stop() : playOriginal()));
   $('reroll').addEventListener('click', () => {
+    if (!state.song) return;
     state.seed += 1;
     regenerate();
     setStatus(`변주 ${state.seed}번을 만들었습니다.`);
   });
-  $('export').addEventListener('click', exportMidi);
 
   document.addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || e.target.closest('input, button, [role="button"]')) return;
+    if (e.code !== 'Space' || e.target.closest('input, button, select, canvas, dialog, [role="button"]')) return;
     e.preventDefault();
-    state.mode === 'jazz' ? stop() : playJazz(0);
+    state.playing === 'arr' ? stop() : playArr(0);
   });
 
   // ---------- 파일 놓기 ----------
 
   const drop = $('drop');
   drop.addEventListener('click', (e) => {
-    if (e.target.closest('#demo-list')) return;
+    if (e.target.closest('button')) return;
     $('file').click();
   });
   drop.addEventListener('keydown', (e) => {
@@ -415,8 +798,30 @@
     $('demo-list').appendChild(b);
   }
 
-  buildStylePicker();
-  applyStyle('swing');
+  function buildCredits() {
+    for (const c of JZ.CREDITS) {
+      const li = document.createElement('li');
+      li.innerHTML = '<b></b> <span></span> <a target="_blank" rel="noopener"></a>';
+      li.querySelector('b').textContent = c.what;
+      li.querySelector('span').textContent = c.who;
+      const a = li.querySelector('a');
+      a.textContent = c.license;
+      a.href = c.url;
+      $('credits').appendChild(li);
+    }
+  }
+
+  if (!JZ.arrangePiano) {
+    $('tab-piano').disabled = true;
+    $('tab-piano').title = '피아노 솔로 모듈을 불러오지 못했습니다';
+  }
+  buildSoundSets();
+  const savedSet = store.get('soundset', 'studio');
+  selectSoundSet(JZ.SOUND_SETS[savedSet] ? savedSet : 'studio', false);
+  buildEQ();
+  buildComposer();
+  buildCredits();
+  setModeTab('band');
   loadDemo('twinkle');
   requestAnimationFrame(tick);
 
