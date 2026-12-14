@@ -9,7 +9,7 @@
     frame.title = '오디오 렌더링';
     const ready = new Promise(resolve => { frame.onload = resolve; });
     frame.srcdoc = '<!doctype html><script src="vendor/Tone.js"></script>'
-      + '<script src="js/eq.js"></script><script src="js/player.js"></script>';
+      + '<script src="js/eq.js"></script><script src="js/player.js"></script><script src="js/encode.js"></script>';
     const render = async () => {
       document.body.appendChild(frame);
       await ready;
