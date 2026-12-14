@@ -47,6 +47,7 @@
         <div class="menu" id="export-menu" role="menu" hidden>
           <button type="button" role="menuitem" data-export="project"><b>프로젝트 저장</b><span>.musicgen, 편집 설정과 원본 포함</span></button>
           <button type="button" role="menuitem" data-export="midi"><b>편곡을 MIDI로</b><span>.mid, 악기별 트랙</span></button>
+          <button type="button" role="menuitem" data-export="score" id="export-score" hidden><b>피아노 악보 저장</b><span>.musicxml, 양손 악보</span></button>
           <button type="button" role="menuitem" data-export="wav"><b>편곡을 WAV로</b><span>무손실 오디오, 파일이 큼</span></button>
           <button type="button" role="menuitem" data-export="mp3"><b>편곡을 MP3로</b><span>192kbps 오디오</span></button>
           <button type="button" role="menuitem" data-export="source" id="export-source" hidden><b id="export-source-label">원곡을 MIDI로</b><span id="export-source-sub">.mid</span></button>
@@ -110,6 +111,23 @@
         <label><input type="radio" name="bass" value="walk">워킹</label>
         <label><input type="radio" name="bass" value="two">투필</label>
       </fieldset>
+      <div class="control" id="piano-practice" hidden>
+        <label for="difficulty" class="lbl">연주 난이도</label>
+        <select id="difficulty">
+          <option value="beginner">초급 · 한 손에 한 음</option>
+          <option value="intermediate">중급 · 한 손에 최대 세 음</option>
+          <option value="advanced" selected>고급 · 원래 편곡</option>
+        </select>
+        <label for="hand-span" class="lbl">한 손 간격</label>
+        <select id="hand-span">
+          <option value="0">난이도에 맞게</option>
+          <option value="9">장6도</option>
+          <option value="12">옥타브</option>
+          <option value="16">장10도</option>
+        </select>
+        <label class="toggle"><input type="checkbox" id="pedal">자동 서스테인 페달</label>
+        <p class="hint">저장 메뉴에서 양손 악보를 받을 수 있습니다.</p>
+      </div>
       <fieldset class="control parts" id="parts">
         <legend>들을 파트</legend>
         <label class="part-melody"><input type="checkbox" value="melody" checked><span data-band="멜로디" data-piano="오른손">멜로디</span></label>
@@ -280,6 +298,7 @@
   <script src="js/jobs.js"></script>
   <script src="js/transcribe.js"></script>
   <script src="js/roll.js"></script>
+  <script src="js/score.js"></script>
   <script src="js/project.js"></script>
   <script src="js/mixer.js"></script>
   <script src="js/app.js"></script>

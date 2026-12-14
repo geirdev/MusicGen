@@ -329,6 +329,24 @@
 
   // ---------- 재생기 ----------
 
+  // 샘플 연주는 페달을 떼거나 같은 건반을 다시 누를 때까지 연장한다. MIDI에는 원래 길이와 CC64를 쓴다.
+  function performedNotes(arr) {
+    if (!arr.pedal?.length) return arr.notes;
+    const next = new Map();
+    let i = arr.pedal.length - 1;
+    const notes = [...arr.notes];
+    for (let k = notes.length - 1; k >= 0; k--) {
+      const n = notes[k];
+      while (i >= 0 && arr.pedal[i].beat > n.start) i--;
+      if (i >= 0 && arr.pedal[i].value && arr.pedal[i + 1]) {
+        const end = Math.min(arr.pedal[i + 1].beat, next.get(n.pitch) ?? Infinity);
+        if (end > n.start + n.dur) notes[k] = { ...n, dur: end - n.start };
+      }
+      next.set(n.pitch, n.start);
+    }
+    return notes;
+  }
+
   class Player {
     constructor() {
       this.mix = defaultMix();
@@ -464,7 +482,7 @@
         T.setLoopPoints(0, (loopEnd - fromBeat) * this.spb);
         T.loop = true;
       }
-      for (const n of arr.notes) {
+      for (const n of performedNotes(arr)) {
         // 경계보다 살짝 앞당긴 타격음은 첫 박에 붙이고, 길게 끌던 음은 남은 만큼 복원한다.
         if (loopEnd != null && n.start >= loopEnd - 0.03) continue;
         const offset = n.start - fromBeat;
@@ -555,7 +573,7 @@
         const g = buildGraph(this, false);
         g.applyEQ(eq);
         g.applyFx(arr.fx);
-        const notes = arr.notes.filter((n) => !muted[n.part]);
+        const notes = performedNotes(arr).filter((n) => !muted[n.part]);
         g.prime(notes, ctx);
         await g.ready;
         const T = off.transport;
@@ -698,6 +716,7 @@
         ['bass', 'Bass', 2, GM_PROGRAM[sound.bass]],
         ['drums', 'Drums', 9, 0],
       ];
+    let wrotePedal = false;
     for (const [part, name, channel, program] of parts) {
       if (muted[part]) continue;
       const notes = arr.notes.filter((n) => n.part === part && n.pitch > 0);
@@ -706,6 +725,10 @@
       tr.name = name;
       tr.channel = channel;
       tr.instrument.number = program;
+      if (arr.piano && !wrotePedal && arr.pedal?.length) {
+        for (const p of arr.pedal) tr.addCC({ number: 64, value: p.value, ticks: Math.round(p.beat * ppq) });
+        wrotePedal = true;
+      }
       for (const n of notes) {
         tr.addNote({ midi: n.pitch, ticks: Math.round(n.start * ppq), durationTicks: Math.max(1, Math.round(n.dur * ppq)), velocity: n.vel });
       }
@@ -739,5 +762,5 @@
     return midi.toArray();
   }
 
-  Object.assign(JZ, { Player, defaultMix, SOUND_SETS, CREDITS, exportMidi, exportSongMidi, encodeWav, encodeMp3 });
+  Object.assign(JZ, { Player, performedNotes, defaultMix, SOUND_SETS, CREDITS, exportMidi, exportSongMidi, encodeWav, encodeMp3 });
 })(typeof window !== 'undefined' ? window : globalThis);

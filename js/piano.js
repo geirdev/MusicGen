@@ -591,13 +591,60 @@
     return Math.ceil(warp(total));
   }
 
+  // 정박 기준으로 한 손의 동시 발음 수와 음정을 줄인다. 오른손은 선율, 왼손은 저음 우선.
+  function playable(notes, difficulty, span) {
+    if (difficulty === 'advanced' && !span) return notes;
+    const easy = difficulty === 'beginner';
+    const limit = span || (easy ? 9 : 12);
+    const out = [];
+    for (const hand of ['melody', 'comp']) {
+      const right = hand === 'melody';
+      const maxKeys = easy ? 1 : difficulty === 'intermediate' ? 3 : 5;
+      const sorted = notes.filter(n => n.part === hand).sort((a, b) =>
+        a.start - b.start || (right ? b.pitch - a.pitch : a.pitch - b.pitch));
+      let active = [], last = -Infinity;
+      for (const n of sorted) {
+        if (easy && !right && n.start < last + 0.9) continue;
+        if (easy && right && n.h && n.start > last && n.start - last < 0.4) continue;
+        active = active.filter(p => p.start + p.dur > n.start + EPS);
+        const fits = p => Math.abs(p.pitch - n.pitch) <= limit && p.pitch !== n.pitch;
+        const current = active.filter(p => Math.abs(p.start - n.start) < EPS);
+        if (current.length >= maxKeys || !current.every(fits)) continue;
+        const keep = active.filter(fits).slice(-(maxKeys - 1));
+        active = active.filter(p => {
+          if (maxKeys > 1 && keep.includes(p)) return true;
+          p.dur = Math.max(0.03, n.start - p.start - 0.02);
+          return false;
+        });
+        out.push(n);
+        active.push(n);
+        last = n.start;
+      }
+    }
+    return out;
+  }
+
+  function pedalChanges(chords, meter) {
+    const events = [];
+    for (const c of chords) {
+      const end = c.start + c.dur;
+      for (let t = c.start; t < end - EPS; t += meter) {
+        const release = Math.min(end, t + meter) - 0.08;
+        if (release > t + 0.2) events.push({ beat: t, value: 1 }, { beat: release, value: 0 });
+      }
+    }
+    return events;
+  }
+
   // ---------- 전체 편곡 ----------
 
-  const DEFAULTS = { genre: 'popballad', impro: 0.5, harmony: null, form: null, swing: null, tempo: null, seed: 1 };
+  const DEFAULTS = { difficulty: 'advanced', handSpan: 0, pedal: false, genre: 'popballad', impro: 0.5, harmony: null, form: null, swing: null, tempo: null, seed: 1 };
 
   function arrangePiano(song, opts) {
     const A = JZ.ARR;
     const o = { ...DEFAULTS, ...opts };
+    const easy = o.difficulty === 'beginner';
+    if (easy) o.impro = 0;
     const genre = GENRES[o.genre] ? o.genre : 'popballad';
     const G = GENRES[genre];
     const harmony = o.harmony || G.harmony;
@@ -674,17 +721,19 @@
       const outMel = song.melody.filter((n) => n.start >= outOffset - EPS).map((n) => ({ ...n, start: n.start - outOffset }));
       const up = G.voice.vary.up && hi0 + shift + 12 <= 100 ? G.voice.vary.up : 0;
       const vRange = { ...range, lo: range.lo + up, hi: Math.min(102, range.hi + up) };
-      const varMel = liftLow(A.varyMelody(outMel, varStart, shift + up, chordAt, song.key, Math.min(1, o.impro + 0.2), vRange, rng, G.orn));
+      const varMel = liftLow(A.varyMelody(outMel, varStart, shift + up, chordAt, song.key, easy ? 0 : Math.min(1, o.impro + 0.2), vRange, rng, G.orn));
       melLine = melLine.concat(varMel);
       rh = rh.concat(harmonize(varMel, chordAt, G.voice.vary, meter, rng));
     }
-    if (G.trills) {
+    if (!easy && G.trills) {
       const trilled = addTrills(rh.filter((n) => !n.h), chordAt, rng, 0.15 + 0.3 * o.impro);
       rh = trilled.concat(rh.filter((n) => n.h));
       melLine = trilled;
     }
     const playEnd = cursor;
-    if (G.fills) rh.push(...gapFills(G.fills, rh, chordAt, rng, 0.25 + 0.5 * o.impro, headStart, playEnd, range));
+    if (!easy && G.fills) {
+      for (const n of gapFills(G.fills, rh, chordAt, rng, 0.25 + 0.5 * o.impro, headStart, playEnd, range)) rh.push(n);
+    }
     const introSegs = timeline.filter((c) => c.kind === 'intro').map((c) => ({ ch: c, t0: c.start, len: c.dur }));
     if (G.rhIntro) rh.push(...introRH(G.rhIntro, introSegs, rng));
 
@@ -737,11 +786,17 @@
       const bell = chordTonesIn(lastChord, top + 7, Math.min(100, top + 19), false).pop();
       if (bell) rh.push({ part: 'melody', pitch: bell, start: finalHit + 1.5, dur: 0, vel: 0.38, tri: true });
     }
-    const all = rh.concat(lh);
-    for (const n of all) if (!n.dur || n.start + n.dur > total - 0.2) n.dur = Math.max(0.3, total - n.start - 0.3);
+    const raw = rh.concat(lh);
+    for (const n of raw) if (!n.dur || n.start + n.dur > total - 0.2) n.dur = Math.max(0.3, total - n.start - 0.3);
     sections.push({ name: '엔딩', kind: 'ending', start: Math.floor(finalHit / meter) * meter, bars: 1 });
 
     // ---- 셈여림, 스윙, 리타르단도 ----
+    const all = playable(raw, o.difficulty, o.handSpan);
+    const score = {
+      total,
+      notes: all.map(({ part, pitch, start, dur }) => ({ part, pitch: clamp(Math.round(pitch), 21, 108), start, dur })),
+      pedal: o.pedal ? pedalChanges(timeline, meter) : [],
+    };
     dynamics(all, sections, meter);
     const r = 0.5 + clamp(swing, 0, 1) * 0.25;
     const unit = G.feel || 0.5;
@@ -759,6 +814,8 @@
       style: genre,
       genre,
       piano: true,
+      score,
+      pedal: o.pedal ? pedalChanges(chords, meter) : [],
       sound: { lead: 'piano', comp: 'piano', bass: 'piano' },
       fx: null,
       bpm,

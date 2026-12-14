@@ -332,6 +332,7 @@
   function setModeTab(mode) {
     if (mode === 'piano' && !JZ.arrangePiano) return;
     state.mode = mode;
+    $('piano-practice').hidden = $('export-score').hidden = mode !== 'piano';
     mixer.draw(mode);
     applyMutes();
     document.body.dataset.mode = mode;
@@ -677,6 +678,9 @@
       for (const id of ['harmony', 'form', 'bass']) {
         for (const r of $(id).querySelectorAll('input')) r.checked = r.value === data.opts[id];
       }
+      $('difficulty').value = data.opts.difficulty || 'advanced';
+      $('hand-span').value = data.opts.handSpan || 0;
+      $('pedal').checked = !!data.opts.pedal;
       $('loop').checked = data.loop.on;
       $('loop-start').value = data.loop.from;
       $('loop-end').value = data.loop.to;
@@ -736,6 +740,10 @@
       };
       download(JZ.packProject(snapshot, state.audioFile), safeName(state.song.name) + '.musicgen');
       setStatus('프로젝트를 저장했습니다. 파일을 놓으면 이어서 작업할 수 있어요.');
+    } else if (kind === 'score') {
+      const name = fileBase() + '.musicxml';
+      download(new Blob([JZ.exportMusicXML(state.arr, applyMutes())], { type: 'application/vnd.recordare.musicxml+xml' }), name);
+      setStatus(`${name} 악보를 저장했습니다. 16분음표 단위로 정리한 악보입니다.`);
     } else if (kind === 'midi') {
       const name = `${fileBase()}.mid`;
       download(new Blob([JZ.exportMidi(state.arr, applyMutes())], { type: 'audio/midi' }), name);
@@ -791,6 +799,9 @@
   }
 
   function readOpts() {
+    state.opts.difficulty = $('difficulty').value;
+    state.opts.handSpan = Number($('hand-span').value);
+    state.opts.pedal = $('pedal').checked;
     state.opts.swing = $('swing').value / 100;
     state.opts.impro = $('impro').value / 100;
     state.opts.tempo = Number($('tempo').value);
@@ -815,6 +826,10 @@
       });
     }
   }
+  $('piano-practice').addEventListener('change', () => {
+    readOpts();
+    regenerate();
+  });
   $('parts').addEventListener('change', applyMutes);
   $('show-original').addEventListener('change', (e) => {
     roll.showOriginal = e.target.checked;
