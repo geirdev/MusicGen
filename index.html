@@ -19,8 +19,8 @@
     </div>
     <div class="drop" id="drop" tabindex="0" role="button" aria-label="MIDI 또는 오디오 파일 고르기">
       <p class="drop-main">MIDI나 오디오 파일을 여기에 놓으세요</p>
-      <p class="drop-sub">MIDI, WAV, MP3, M4A를 받습니다. 눌러서 고를 수도 있어요.</p>
-      <input type="file" id="file" accept=".mid,.midi,.wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*" hidden>
+      <p class="drop-sub">MIDI, WAV, MP3, M4A와 .musicgen 프로젝트를 받습니다. 눌러서 고를 수도 있어요.</p>
+      <input type="file" id="file" accept=".musicgen,.mid,.midi,.wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*" hidden>
       <div class="drop-foot">
         <button type="button" class="compose-btn" id="open-compose">새 곡 작곡하기</button>
         <div class="demos">
@@ -45,6 +45,7 @@
       <div class="menu-wrap">
         <button type="button" class="ghost save-btn" id="export" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu">저장</button>
         <div class="menu" id="export-menu" role="menu" hidden>
+          <button type="button" role="menuitem" data-export="project"><b>프로젝트 저장</b><span>.musicgen, 편집 설정과 원본 포함</span></button>
           <button type="button" role="menuitem" data-export="midi"><b>편곡을 MIDI로</b><span>.mid, 악기별 트랙</span></button>
           <button type="button" role="menuitem" data-export="wav"><b>편곡을 WAV로</b><span>무손실 오디오, 파일이 큼</span></button>
           <button type="button" role="menuitem" data-export="mp3"><b>편곡을 MP3로</b><span>192kbps 오디오</span></button>
@@ -140,6 +141,12 @@
         <span class="k original">원곡</span>
         <span class="k added">강조색 코드는 리하모니로 바뀐 코드</span>
       </p>
+      <details class="editor" id="mix-panel">
+        <summary>파트별 믹서</summary>
+        <div id="mixer"></div>
+        <button class="ghost small" id="mix-reset" type="button">믹서 초기화</button>
+        <p class="hint">솔로는 선택한 파트만 들려줍니다. 음량·좌우·리버브는 재생과 WAV·MP3에 적용됩니다.</p>
+      </details>
     </section>
   </main>
 
@@ -273,6 +280,8 @@
   <script src="js/jobs.js"></script>
   <script src="js/transcribe.js"></script>
   <script src="js/roll.js"></script>
+  <script src="js/project.js"></script>
+  <script src="js/mixer.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

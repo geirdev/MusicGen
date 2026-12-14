@@ -1,4 +1,4 @@
-for (const moduleName of ['theory', 'styles', 'analyze', 'editor', 'arrange', 'piano', 'compose', 'demos', 'eq', 'player', 'transcribe']) {
+for (const moduleName of ['theory', 'styles', 'analyze', 'editor', 'arrange', 'piano', 'compose', 'demos', 'eq', 'player', 'transcribe', 'project']) {
   require('../js/' + moduleName + '.js');
 }
 

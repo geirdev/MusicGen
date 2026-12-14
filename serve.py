@@ -26,7 +26,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-with http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as httpd:
+class Server(http.server.ThreadingHTTPServer):
+    # 처음 화면을 열 때 브라우저가 여러 모듈을 동시에 요청한다.
+    request_queue_size = 64
+
+
+with Server(("127.0.0.1", PORT), Handler) as httpd:
     url = f"http://localhost:{PORT}"
     print(f"MusicGen 실행 중: {url}  (끄려면 Ctrl+C)")
     if "--open" in sys.argv:

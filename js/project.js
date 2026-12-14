@@ -1,0 +1,93 @@
+// 프로젝트는 버전이 있는 JSON 앞부분과 선택적인 원본 녹음으로 구성한다.
+// 오디오를 base64로 복제하거나 편곡을 다시 직렬화하지 않는다.
+(function (root) {
+  const JZ = root.JZ;
+  const magic = 'MGEN1';
+  const has = (map, key) => typeof key === 'string' && Object.hasOwn(map, key);
+  const between = (x, lo, hi) => Number.isFinite(x) && x >= lo && x <= hi;
+  const integer = (x, lo, hi) => Number.isInteger(x) && between(x, lo, hi);
+  function check(value) {
+    if (!value) throw new Error('지원하지 않거나 손상된 MusicGen 프로젝트입니다.');
+  }
+
+  function packProject(data, audioFile = null) {
+    const json = new TextEncoder().encode(JSON.stringify(data));
+    const len = new DataView(new ArrayBuffer(4));
+    len.setUint32(0, json.length, true);
+    return new Blob([magic, len.buffer, json, audioFile || ''], { type: 'application/octet-stream' });
+  }
+
+  function validateNotes(notes, max) {
+    check(Array.isArray(notes) && notes.length > 0);
+    for (const n of notes) {
+      check(integer(n.pitch, 0, 127) && between(n.vel, 0, 1) && between(n.start, 0, max)
+        && between(n.dur, 0.000001, max) && integer(n.track, 0, 65535));
+    }
+  }
+
+  function validateSong(song) {
+    check(integer(song.bars, 1, 4096) && [3, 4].includes(song.meter));
+    const length = song.bars * song.meter;
+    validateNotes(song.melody, length);
+    validateNotes(song.original, length);
+    check(Array.isArray(song.accomp) && integer(song.key.tonic, 0, 11) && ['major', 'minor'].includes(song.key.mode));
+    let end = 0;
+    for (const c of song.chords) {
+      check(c.start === end && between(c.dur, 0.01, length) && integer(c.root, 0, 11) && has(JZ.BASE, c.q));
+      end += c.dur;
+    }
+    check(end === length);
+    for (const [key, group] of Object.entries(song.overrides || {})) {
+      check(String(Number(key)) === key && integer(+key, 0, song.bars - 1) && [1, 2].includes(group.length));
+      for (const c of group) check(integer(c.root, 0, 11) && has(JZ.TYPES, c.type));
+    }
+  }
+
+  async function readProject(file) {
+    const head = await file.slice(0, 9).arrayBuffer();
+    check(head.byteLength === 9 && new TextDecoder().decode(head.slice(0, 5)) === magic);
+    const offset = 9 + new DataView(head).getUint32(5, true);
+    check(offset <= file.size);
+    const data = JSON.parse(await file.slice(9, offset).text());
+    const { source, input, opts, eq, mix, mode, seed, setKey, track } = data;
+    check(['composed', 'audio', 'midi', 'demo'].includes(source) && ['band', 'piano'].includes(mode));
+    check(has(JZ.STYLES, opts.style) && has(JZ.PIANO_GENRES, opts.genre) && has(JZ.SOUND_SETS, setKey));
+    check(integer(seed, 1, 1e9) && between(opts.impro, 0, 1) && between(opts.swing, 0, 1)
+      && integer(opts.tempo, 50, 270) && ['basic', 'tension', 'reharm'].includes(opts.harmony)
+      && ['head', 'solo'].includes(opts.form) && ['auto', 'two', 'walk'].includes(opts.bass));
+    check(Array.isArray(eq.bands) && eq.bands.length === JZ.EQ_DEFAULT_BANDS.length);
+    eq.bands = eq.bands.map((b, i) => {
+      check(between(b.freq, 20, 20000) && between(b.gain, -15, 15) && between(b.q, 0.3, 8));
+      return { ...JZ.EQ_DEFAULT_BANDS[i], freq: b.freq, gain: b.gain, q: b.q };
+    });
+    for (const key of Object.keys(JZ.defaultMix())) {
+      const m = mix[key];
+      check(between(m.db, -36, 12) && between(m.pan, -100, 100) && between(m.reverb, 0, 200)
+        && typeof m.solo === 'boolean' && typeof m.on === 'boolean');
+    }
+    check(integer(data.loop.from, 1, 100000) && integer(data.loop.to, data.loop.from, 100000));
+    const src = source === 'composed' ? data.song : input;
+    check(typeof src.name === 'string' && between(src.bpm, 1, 1000000));
+    if (source === 'composed') {
+      check(has(JZ.COMPOSE_MOODS, data.composeOpts.mood));
+      check(data.song.composed && has(JZ.COMPOSE_MOODS, data.song.composed.mood));
+      data.input = null;
+    } else {
+      validateNotes(input.notes, 1e8);
+      check(Array.isArray(input.tracks) && (track === 'auto' || integer(Number(track), 0, input.tracks.length - 1)));
+      for (const s of input.timeSigs || []) check(between(s.beat, 0, 1e8) && s.num > 0 && s.den > 0);
+      data.song = JZ.analyze(input, { melodyTrack: track === 'auto' ? undefined : Number(track) });
+      data.song.overrides = data.overrides;
+    }
+    validateSong(data.song);
+    data.audio = data.audioFile = null;
+    if (source === 'audio') {
+      check(file.size > offset);
+      data.audioFile = file.slice(offset);
+      data.audio = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await data.audioFile.arrayBuffer());
+    }
+    return data;
+  }
+
+  Object.assign(JZ, { packProject, readProject });
+})(typeof window !== 'undefined' ? window : globalThis);

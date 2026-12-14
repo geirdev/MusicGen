@@ -18,6 +18,7 @@
       const player = new api.Player();
       player.setSoundSet(options.setKey);
       player.setEQ(options.eq);
+      if (options.mix) player.setMix(options.mix, options.muted);
       const buf = await player.render(arr, {
         muted: options.muted, onStatus,
         onProgress: p => onProgress(p * (kind === 'mp3' ? 0.75 : 0.95), '소리를 만드는 중…'),
@@ -38,7 +39,9 @@
     });
     try {
       signal.throwIfAborted();
-      return await Promise.race([render(), cancelled]);
+      const result = await Promise.race([render(), cancelled]);
+      // 프레임을 닫은 뒤에도 arrayBuffer()와 다운로드가 작동하도록 부모 창의 Blob으로 넘긴다.
+      return new Blob([result], { type: result.type });
     } finally {
       signal.removeEventListener('abort', abort);
       frame.remove();

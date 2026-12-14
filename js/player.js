@@ -164,6 +164,10 @@
     return null;
   }
 
+  const defaultMix = () => Object.fromEntries(['melody', 'comp', 'bass', 'drums'].map(part => [
+    part, { db: 0, pan: 0, reverb: 100, solo: false, on: true },
+  ]));
+
   function buildGraph(player, live) {
     const g = { insts: {}, lastStart: {} };
     const limiter = new Tone.Limiter(-1).toDestination();
@@ -174,28 +178,48 @@
     g.glue = new Tone.Compressor({ threshold: -18, ratio: 2.5, attack: 0.02, release: 0.25 }).connect(g.tone);
     const verb = new Tone.Reverb({ decay: 2.6, preDelay: 0.02, wet: 1 }).connect(g.glue);
     g.ready = verb.ready;
-    g.bus = (db, send) => {
-      const v = new Tone.Volume(db).connect(g.glue);
-      if (send) v.connect(new Tone.Gain(send).connect(verb));
-      return v;
+    const buses = [];
+    function setBus(bus, ramp) {
+      const v = player.mix[bus.part];
+      if (!v) return;
+      const set = (param, value) => {
+        if (ramp) param.rampTo(value, 0.03);
+        else param.value = value;
+      };
+      set(bus.level.volume, player.muted[bus.part] ? -100 : bus.db + v.db);
+      set(bus.pan.pan, v.pan / 100);
+      set(bus.wet.gain, bus.send * v.reverb / 100);
+    }
+    g.updateMix = () => buses.forEach(b => setBus(b, true));
+    g.bus = (db, send, part) => {
+      const level = new Tone.Volume(db).connect(g.glue);
+      if (!part) return level;
+      const wet = new Tone.Gain(send).connect(verb);
+      level.connect(wet);
+      const pan = new Tone.Panner(0).connect(level);
+      const bus = { level, wet, pan, db, send, part };
+      buses.push(bus);
+      setBus(bus, false);
+      return pan;
     };
     if (live) {
       g.fft = new Tone.FFT({ size: 4096, smoothing: 0.78, normalRange: false });
       limiter.connect(g.fft);
     }
     g.crackle = new Tone.Noise('pink');
-    g.crackle.connect(new Tone.Filter({ type: 'bandpass', frequency: 3500, Q: 0.5 }).connect(new Tone.Volume(-44).connect(g.glue)));
+    g.crackle.connect(new Tone.Filter({ type: 'bandpass', frequency: 3500, Q: 0.5 }).connect(g.bus(-44, 0, 'drums')));
 
     // role:src 열쇠로 악기를 한 번만 만든다
     g.inst = (role, src) => {
       const key = role + ':' + src;
       if (g.insts[key]) return g.insts[key];
-      const [db, send] = levelFor(role, src);
-      const out = g.bus(db, send);
+      const [db, send] = levelFor(role === 'original' ? 'lead' : role, src);
+      const part = { lead: 'melody', comp: 'comp', lh: 'comp', bass: 'bass', drum: 'drums' }[role];
+      const out = g.bus(db, send, part);
       let inst;
       const map = player.bankMaps[src];
       if (map) {
-        const release = role === 'bass' ? 0.12 : src.startsWith('vcsl/') ? 0.4 : role === 'lead' || role === 'lh' ? 1.1 : 0.8;
+        const release = role === 'bass' ? 0.12 : src.startsWith('vcsl/') ? 0.4 : role === 'lead' || role === 'lh' || role === 'original' ? 1.1 : 0.8;
         inst = new Tone.Sampler({ urls: map, release }).connect(out);
       } else {
         const made = makeSynth(src);
@@ -225,7 +249,7 @@
       const { sound, set, piano } = ctx;
       switch (n.part) {
         case 'melody': return ['lead', g.srcFor(sound.lead, set)];
-        case 'original': return ['lead', g.srcFor('original', set)];
+        case 'original': return ['original', g.srcFor('original', set)];
         // 피아노 솔로는 같은 피아노 소리로, 왼손은 반주답게 조금 작게
         case 'comp': return piano ? ['lh', g.srcFor('piano', set)] : ['comp', g.srcFor(sound.comp, set)];
         case 'bass': return piano ? ['lh', g.srcFor('piano', set)] : ['bass', g.srcFor(sound.bass, set)];
@@ -307,6 +331,7 @@
 
   class Player {
     constructor() {
+      this.mix = defaultMix();
       this.muted = {};
       this.playing = false;
       this.onEnd = null;
@@ -502,6 +527,12 @@
       return this.fromBeat + Math.max(0, Tone.Transport.seconds) / this.spb;
     }
 
+    setMix(mix, muted) {
+      this.mix = mix;
+      this.muted = muted;
+      if (this.g) this.g.updateMix();
+    }
+
     setEQ(eq) {
       this.eq = { bands: eq.bands.map((b) => ({ ...b })), bypass: !!eq.bypass };
       if (this.g) this.g.applyEQ(this.eq, true);
@@ -543,7 +574,7 @@
             }
           }, t);
         }
-        if (arr.fx && arr.fx.crackle) g.crackle.start(0);
+        if (arr.fx && arr.fx.crackle && !muted.drums) g.crackle.start(0);
         T.start(0);
       }, duration, 2, 44100).finally(() => clearInterval(estimate));
       // 리미터를 넘는 순간 피크가 있으면 전체를 -1 dBFS로 낮춰 파일에서 잘리지 않게
@@ -708,5 +739,5 @@
     return midi.toArray();
   }
 
-  Object.assign(JZ, { Player, SOUND_SETS, CREDITS, exportMidi, exportSongMidi, encodeWav, encodeMp3 });
+  Object.assign(JZ, { Player, defaultMix, SOUND_SETS, CREDITS, exportMidi, exportSongMidi, encodeWav, encodeMp3 });
 })(typeof window !== 'undefined' ? window : globalThis);
