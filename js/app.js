@@ -166,13 +166,13 @@
     readOpts();
     setTitle(song.name);
     buildTrackPicker();
-    regenerate();
   }
 
   function loadInput(input, source) {
     const song = JZ.analyze(input);
     if (!song.melody.length) throw new Error('멜로디로 쓸 음을 찾지 못했습니다.');
     useSong(song, input, source, input.audio || null);
+    regenerate();
   }
 
   async function loadFile(file) {
@@ -180,14 +180,15 @@
     if (/\.musicgen$/i.test(file.name)) return openProject(file);
     if (JZ.AUDIO_EXT.test(file.name)) return loadAudio(file);
     if (!/\.(mid|midi)$/i.test(file.name)) {
-      setStatus('MIDI(.mid)나 오디오(.wav .mp3 .m4a) 파일만 불러올 수 있습니다.', true);
+      setStatus('MIDI, 오디오 또는 MusicGen 프로젝트(.musicgen)를 선택해 주세요.', true);
       return;
     }
     try {
       const midi = new Midi(await file.arrayBuffer());
       loadInput(JZ.fromMidi(midi, file.name.replace(/\.(mid|midi)$/i, '')), 'midi');
       markDemo(null);
-      setStatus(`${currentDef().name}(으)로 편곡했습니다. 멜로디는 ${describeMelody()}. 다르면 왼쪽 '멜로디 트랙'에서 고르세요.`);
+      const hint = $('melody-pick').hidden ? '' : " 다른 멜로디를 쓰려면 '멜로디 트랙'에서 고르세요.";
+      setStatus(`${currentDef().name} 스타일로 편곡했습니다. 멜로디는 ${describeMelody()}입니다.${hint}`);
     } catch (e) {
       console.error(e);
       setStatus(e.message && /[가-힣]/.test(e.message) ? e.message : '이 파일은 MIDI로 읽을 수 없습니다. 다른 .mid 파일로 시도해 보세요.', true);
@@ -220,6 +221,7 @@
   }
 
   function updateSourceExport() {
+    $('project-hint').textContent = state.source === 'audio' ? '.musicgen, 원본 녹음 포함' : '.musicgen, 곡과 편집 설정';
     const show = state.source === 'audio' || state.source === 'composed';
     $('export-source').hidden = !show;
     $('export-source-label').textContent = state.source === 'audio' ? '오디오를 바꾼 MIDI' : '작곡한 곡을 MIDI로';
@@ -275,6 +277,7 @@
     state.composeOpts = opts;
     store.set('compose', opts);
     useSong(song, null, 'composed');
+    regenerate();
     markDemo(null);
     const mood = (JZ.COMPOSE_MOODS[opts.mood] || {}).name || '';
     setStatus(`새 곡 "${song.name}"${josa(song.name, '을', '를')} 지었습니다 (${mood}, ${JZ.keyName(song.key)}, ${song.bars}마디). 스타일이나 피아노 장르를 바꿔 가며 들어 보세요.`);
@@ -304,7 +307,7 @@
     const ids = state.song.melodyTracks || [];
     if (!ids.length) return '하나뿐인 트랙';
     const [main, ...rest] = ids;
-    return rest.length ? `${trackLabel(main)}, 빈 곳은 ${rest.map((id) => trackLabel(id).split(' ')[0]).join('·')} 트랙으로 채움` : trackLabel(main);
+    return rest.length ? `${trackLabel(main)} (빈 구간은 ${rest.map((id) => trackLabel(id).split(' ')[0]).join('·')} 트랙으로 보완)` : trackLabel(main);
   }
 
   function buildTrackPicker() {
@@ -479,9 +482,11 @@
 
   const barStart = (beat) => Math.floor(Math.min(beat, state.arr.total - 1) / state.arr.meter) * state.arr.meter;
 
-  function regenerate() {
+  function regenerate(resume = true) {
+    clearTimeout(regenTimer);
+    regenTimer = null;
     if (!state.song) return;
-    const resumeAt = state.playing === 'arr' ? player.position() : null;
+    const resumeAt = resume && state.playing === 'arr' ? player.position() : null;
     const song = JZ.rescale(state.song, state.timeScale);
     const o = { ...state.opts, seed: state.seed };
     state.arr = state.mode === 'piano' ? JZ.arrangePiano(song, o) : JZ.arrange(song, o);
@@ -518,6 +523,7 @@
 
   async function playArr(fromBeat = 0) {
     if (!state.arr || busy) return;
+    if (regenTimer) regenerate(false);
     const request = ++playRequest;
     await ensureAudio();
     if (request !== playRequest) return;
@@ -693,7 +699,6 @@
     return runJob('프로젝트 열기', '곡과 편집 설정을 복원합니다.', async (signal) => {
       const data = await JZ.readProject(file);
       signal.throwIfAborted();
-      clearTimeout(regenTimer);
       state.song = null;
       state.opts = { ...data.opts };
       state.composeOpts = data.composeOpts;
@@ -761,6 +766,7 @@
   function doExport(kind) {
     closeMenu();
     if (!state.arr) return;
+    if (regenTimer) regenerate();
     if (kind === 'project') {
       const snapshot = {
         source: state.source, mode: state.mode, opts: state.opts, seed: state.seed,

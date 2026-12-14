@@ -22,6 +22,7 @@
     for (const n of notes) {
       check(integer(n.pitch, 0, 127) && between(n.vel, 0, 1) && between(n.start, 0, max)
         && between(n.dur, 0.000001, max) && integer(n.track, 0, 65535));
+      if (n.timingOffset != null) check(between(n.timingOffset, -1, 1));
     }
   }
 
@@ -31,6 +32,9 @@
     validateNotes(song.melody, length);
     validateNotes(song.original, length);
     check(Array.isArray(song.accomp) && integer(song.key.tonic, 0, 11) && ['major', 'minor'].includes(song.key.mode));
+    if (song.accomp.length) validateNotes(song.accomp, length);
+    check(Array.isArray(song.melodyTracks) && song.melodyTracks.every(id => integer(id, 0, 65535)));
+    check(Array.isArray(song.trackRanking) && song.trackRanking.every(t => integer(t.id, 0, 65535)));
     let end = 0;
     for (const c of song.chords) {
       check(c.start === end && between(c.dur, 0.01, length) && integer(c.root, 0, 11) && has(JZ.BASE, c.q));
@@ -45,7 +49,7 @@
     }
     check(start === length);
     for (const [key, group] of Object.entries(song.overrides || {})) {
-      check(String(Number(key)) === key && integer(+key, 0, song.bars - 1) && [1, 2].includes(group.length));
+      check(String(Number(key)) === key && integer(+key, 0, song.bars - 1) && Array.isArray(group) && [1, 2].includes(group.length));
       for (const c of group) check(integer(c.root, 0, 11) && has(JZ.TYPES, c.type));
     }
   }
@@ -62,6 +66,12 @@
     check(integer(seed, 1, 1e9) && between(opts.impro, 0, 1) && between(opts.swing, 0, 1)
       && integer(opts.tempo, 50, 270) && ['basic', 'tension', 'reharm'].includes(opts.harmony)
       && ['head', 'solo'].includes(opts.form) && ['auto', 'two', 'walk'].includes(opts.bass));
+    for (const key of ['preserve', 'rhythm', 'humanize', 'density']) {
+      if (opts[key] != null) check(between(opts[key], 0, 1));
+    }
+    if (opts.difficulty != null) check(['beginner', 'intermediate', 'advanced'].includes(opts.difficulty));
+    if (opts.handSpan != null) check([0, 9, 12, 16].includes(opts.handSpan));
+    if (opts.pedal != null) check(typeof opts.pedal === 'boolean');
     check(Array.isArray(eq.bands) && eq.bands.length === JZ.EQ_DEFAULT_BANDS.length);
     eq.bands = eq.bands.map((b, i) => {
       check(between(b.freq, 20, 20000) && between(b.gain, -15, 15) && between(b.q, 0.3, 8));
@@ -81,8 +91,9 @@
       data.input = null;
     } else {
       validateNotes(input.notes, 1e8);
-      check(Array.isArray(input.tracks) && (track === 'auto' || integer(Number(track), 0, input.tracks.length - 1)));
-      for (const s of input.timeSigs || []) check(between(s.beat, 0, 1e8) && s.num > 0 && s.den > 0);
+      check(Array.isArray(input.tracks) && input.notes.every(n => n.track < input.tracks.length));
+      check(track === 'auto' || (String(Number(track)) === track && integer(Number(track), 0, input.tracks.length - 1)));
+      for (const s of input.timeSigs || []) check(between(s.beat, 0, 1e8) && integer(s.num, 1, 255) && integer(s.den, 1, 65536));
       const sourceInput = source === 'audio' ? JZ.retimeAudio(input, data.grid) : input;
       if (!data.song?.edited) data.song = JZ.analyze(sourceInput, { melodyTrack: track === 'auto' ? undefined : Number(track) });
       else check(data.song.name === input.name && data.song.bpm === Math.round(sourceInput.bpm));

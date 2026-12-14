@@ -29,3 +29,19 @@ test('project refuses invalid header, styles, chords and filter settings', async
     await assert.rejects(JZ.readProject(JZ.packProject(a)));
   }
 });
+
+test('project rejects invalid practice settings, timing and edited accompaniment', async () => {
+  for (const corrupt of [
+    s => { s.opts.density = 2; },
+    s => { s.opts.handSpan = 13; },
+    s => { s.opts.difficulty = 'unknown'; },
+    s => { s.opts.pedal = 'false'; },
+    s => { s.song.melody[0].timingOffset = 8; },
+    s => { s.song.accomp[0].dur = -1; },
+    s => { s.song.trackRanking = {}; },
+  ]) {
+    const a = snapshot();
+    corrupt(a);
+    await assert.rejects(JZ.readProject(JZ.packProject(a)), /프로젝트/);
+  }
+});
