@@ -9,7 +9,7 @@ const { Midi } = require('../vendor/Midi.js');
 const url = process.env.MUSICGEN_URL || 'http://127.0.0.1:8765/';
 const engine = process.env.MUSICGEN_BROWSER || 'chromium';
 
-async function openPage(t) {
+async function openPage(t, hash = '') {
   const browser = await ({ chromium, webkit })[engine].launch();
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -18,19 +18,19 @@ async function openPage(t) {
   const origin = new URL(url).origin;
   await page.route('**/*', route =>
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-  await page.goto(url);
-  return { page, errors };
-}
-
-test(engine + ' local import, edits, export and project restore', async t => {
-  const { page, errors } = await openPage(t);
-  const file = page.locator('#file');
+  await page.goto(url + hash);
   const save = async kind => {
     await page.click('#export');
     const pending = page.waitForEvent('download');
     await page.click('[data-export="' + kind + '"]');
     return fs.readFile(await (await pending).path());
   };
+  return { page, errors, save };
+}
+
+test(engine + ' local import, edits, export and project restore', async t => {
+  const { page, errors, save } = await openPage(t);
+  const file = page.locator('#file');
 
   for (const name of ['greensleeves', 'ode_to_joy', 'twinkle_piano_one_track']) {
     await file.setInputFiles(path.join(__dirname, '..', 'samples', name + '.mid'));
@@ -142,7 +142,7 @@ test(engine + ' listening, score navigation and playback across workspaces', asy
   await page.keyboard.press('ArrowRight');
   assert.equal(await current(), 'view-compose');
   await page.click('#mood-list label:has([value="calm"])');
-  await page.waitForFunction(s => Number(document.getElementById('seek').value) > s + 0.1, start);
+  await page.waitForFunction(s => Number(document.getElementById('seek').value) > s + 0.1, await position());
   await click('play');
   const paused = await position();
   assert.ok(paused > start);
@@ -196,5 +196,61 @@ test(engine + ' listening, score navigation and playback across workspaces', asy
   assert.equal(await current(), 'view-compose');
   assert.equal(await page.evaluate(() => MusicGen.state.source), 'composed');
   assert.equal(await page.evaluate(() => MusicGen.state.song.composed.mood), 'calm');
+  assert.deepEqual(errors, []);
+});
+
+test(engine + ' composing, reusing settings and reopening a composition', async t => {
+  const { page, errors, save } = await openPage(t, '#compose');
+  assert.equal(await page.isVisible('#view-compose'), true);
+  assert.equal(await page.getByRole('tab', { name: '작곡', selected: true }).count(), 1);
+  for (const [width, height] of [[701, 768], [375, 667], [320, 740]]) {
+    await page.setViewportSize({ width, height });
+    const fits = await page.evaluate(() => document.getElementById('c-go').getBoundingClientRect().bottom
+      <= document.getElementById('dock').getBoundingClientRect().top);
+    assert.ok(fits, 'player covers the compose button at ' + width);
+  }
+
+  const choose = (group, value) => page.click('#compose-form label:has([name=c-' + group + '][value="' + value + '"])');
+  const settings = () => page.evaluate(() => {
+    const form = document.getElementById('compose-form');
+    return ['mood', 'key', 'mode', 'meter', 'bars'].map(key => form.elements['c-' + key].value);
+  });
+  const chosen = ['dreamy', '0', 'minor', '3', '16'];
+  await choose('mood', 'dreamy');
+  await page.selectOption('#c-key', '0');
+  await choose('mode', 'minor');
+  await choose('meter', '3');
+  await choose('bars', '16');
+  assert.equal(await page.evaluate(() => MusicGen.state.source), 'demo');
+  await page.click('#c-go');
+  assert.deepEqual(await page.evaluate(() => {
+    const { composed, key, meter, bars } = MusicGen.state.song;
+    return [composed.mood, key.tonic, key.mode, meter, bars];
+  }), ['dreamy', 0, 'minor', 3, 16]);
+  assert.equal(await page.innerText('#c-go'), '같은 설정으로 다시 작곡');
+  const first = await page.evaluateHandle(() => MusicGen.state.song);
+  await choose('mood', 'jazzy');
+  assert.equal(await page.innerText('#c-go'), '새 곡 작곡하기');
+  await page.click('#c-restore');
+  assert.deepEqual(await settings(), chosen);
+  assert.ok(await page.evaluate(song => MusicGen.state.song === song, first));
+  await page.click('#c-go');
+  assert.ok(await page.evaluate(song => MusicGen.state.song !== song, first));
+  assert.deepEqual(await settings(), chosen);
+
+  const project = await save('project');
+  await choose('mood', 'bright');
+  await page.selectOption('#c-key', 'auto');
+  await choose('mode', 'auto');
+  await choose('meter', '4');
+  await choose('bars', '32');
+  await page.click('#c-go');
+  await page.locator('#file').setInputFiles({ name: 'song.musicgen', mimeType: 'application/octet-stream', buffer: project });
+  await page.waitForFunction(() => MusicGen.state.song.composed.mood === 'dreamy');
+  assert.deepEqual(await settings(), chosen);
+  assert.equal(await page.isVisible('#c-restore'), false);
+  assert.equal(await page.innerText('#c-go'), '같은 설정으로 다시 작곡');
+  await page.click('#to-score');
+  await page.waitForSelector('#sheet .measure');
   assert.deepEqual(errors, []);
 });
