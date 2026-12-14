@@ -16,18 +16,19 @@ Running the app requires only Python 3 and a modern browser. Tone.js, the MIDI p
 
 ## Workspaces
 
-Start in **감상** and press play to hear the current song. To import a file, choose **곡 열기** or drop a MIDI file, recording or `.musicgen` project anywhere on the page. Try one of the MIDI files in `samples/`. **곡 열기 → 새 곡 작곡하기** opens the composer.
+Start in **감상** and press play to hear the current song. Choose **작곡** in the top bar to write a new song. To import a file, choose **곡 열기** or drop a MIDI file, recording or `.musicgen` project anywhere on the page. Try one of the MIDI files in `samples/`.
 
 | Tab | What you can do |
 | --- | --- |
 | 감상 | Listen, pause, skip ten seconds, scrub, change listening volume, compare the original or pick a demo |
 | 악보 | Read sheet music or the chord chart, follow playback or play from a measure |
 | 피아노롤 | See the individual parts, compare the source melody and play from a selected beat |
+| 작곡 | Choose a mood, key, meter and length, then generate a new melody and chords |
 | 편곡 | Choose a band style or solo piano genre, adjust rhythm and harmony, change the playing difficulty or generate another variation |
 | 곡 편집 | Lock chords, rewrite sections, set the melody track and correct the recording's beat grid |
 | 사운드 | Mix parts, change instruments and adjust the equalizer |
 
-[Listening screen](docs/listening.jpg) · [Piano score](docs/sheet.jpg)
+[Listening screen](docs/listening.jpg) · [Piano score](docs/sheet.jpg) · [Composer](docs/composer.jpg)
 
 Changing tabs keeps playback running in the bottom player. Click its song title to return to **감상**. The main tabs work with Left, Right, Home, End and browser history. On narrow screens **편곡 → 스타일** opens the style picker separately from the settings. Use **저장** in any tab to save or export.
 
@@ -100,13 +101,13 @@ An intro leads into the theme and an optional variation with octaves and richer 
 
 ## Composer
 
-**Compose a new song** (새 곡 작곡하기) asks for a mood, key, major/minor, meter (4/4 or a 3/4 waltz) and length (16 or 32 bars).
+Open **작곡** (or go directly to `/#compose`) and pick a mood, key, mode, meter (4/4 or a 3/4 waltz) and length (16 or 32 bars). You can switch tabs and keep listening while you try different settings. **새 곡 작곡하기** replaces the current song, so save any work you want to keep first.
 
 Choose a bright, calm, sad, exciting, dreamy or jazzy mood. Each has its own chord progression templates. The composer uses AB, AA′ or AABA form, with a half cadence at the end of the first A and an authentic cadence at the end of the last A.
 
 The composer repeats and varies a melodic motif. It favors chord tones on strong beats, stepwise motion and rests between phrases. The bridge climbs into a higher register.
 
-The composed song is arranged right away with the current band style or piano genre. **Compose again with the same settings** (같은 설정으로 다시 작곡) under **곡 편집 → 원곡 정보** writes another one.
+MusicGen arranges the new song in the current band style or piano genre. Press play in the bottom player or open **악보** to read it. Use **같은 설정으로 다시 작곡** for another song with the same settings. If you've changed the controls, **현재 곡 설정 불러오기** restores the current song's original composition settings. Reopening a composed project also restores those settings.
 
 ## Audio to MIDI
 
@@ -208,7 +209,7 @@ node tests/browser.cjs
 MUSICGEN_BROWSER=webkit node tests/browser.cjs
 ```
 
-Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. Live samples, audio transcription and MP3 encoding require separate online checks.
+Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, composition and its saved settings, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. Live samples, audio transcription and MP3 encoding require separate online checks.
 
 ## Files
 
