@@ -434,9 +434,12 @@
       this.spb = 60 / arr.bpm;
       this.fromBeat = fromBeat;
       for (const n of arr.notes) {
-        if (n.start < fromBeat - 0.02) continue;
-        const at = (n.start - fromBeat) * this.spb;
-        const dur = Math.max(0.04, n.dur * this.spb);
+        // 경계보다 살짝 앞당긴 타격음은 첫 박에 붙이고, 길게 끌던 음은 남은 만큼 복원한다.
+        const offset = n.start - fromBeat;
+        const held = offset < -0.03;
+        if (held && (n.part === 'drums' || n.dur + offset <= 0.01)) continue;
+        const at = Math.max(0, offset) * this.spb;
+        const dur = Math.max(0.04, (held ? n.dur + offset : n.dur) * this.spb);
         T.schedule((time) => {
           if (!this.muted[n.part]) this.g.trigger(n, time, dur, ctx);
         }, at);

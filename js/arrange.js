@@ -1061,7 +1061,7 @@
     const lastChord = timeline[timeline.length - 1];
     const lastMel = melody[melody.length - 1];
     const finalHit = Math.max(lastChord.start - 0.5, lastMel ? Math.round(lastMel.start * 2) / 2 : lastChord.start);
-    const total = Math.ceil(finalHit + meter + 1);
+    let total = Math.ceil(finalHit + meter + 1);
     lastChord.dur = total - lastChord.start;
     lastChord.type = fam(lastChord.type) === 'maj' && level > 0 ? '69' : lastChord.type;
     sections.push({ name: '엔딩', kind: 'ending', start: Math.floor(finalHit / meter) * meter, bars: 1 });
@@ -1098,6 +1098,9 @@
     const r = 0.5 + clamp(o.swing, 0, 1) * 0.25;
     const ratio = S.feel === 0.5 ? 0.5 + (r - 0.5) * clamp((280 - bpm) / 160, 0.35, 1) : r;
     const notes = applyFeel([...melody, ...comp, ...bass, ...drums], ratio, rng, S.feel).sort((a, b) => a.start - b.start);
+    // 지속음과 연주 타이밍 보정까지 반영한 하나의 끝점을 화면·재생·저장이 공유한다.
+    for (const n of notes) total = Math.max(total, n.start + n.dur);
+    lastChord.dur = total - lastChord.start;
 
     return {
       name: song.name,

@@ -27,12 +27,17 @@
   function mainTempo(midi) {
     const ts = midi.header.tempos;
     if (!ts.length) return 120;
-    const end = Math.max(1, ...midi.tracks.map((t) => (t.notes.length ? t.notes[t.notes.length - 1].ticks : 0)));
+    let end = 1;
+    for (const tr of midi.tracks) {
+      for (const n of tr.notes) end = Math.max(end, n.ticks + n.durationTicks);
+    }
     const total = new Map();
-    ts.forEach((t, i) => {
-      const len = (i + 1 < ts.length ? ts[i + 1].ticks : end) - t.ticks;
+    const events = ts[0].ticks > 0 ? [{ ticks: 0, bpm: 120 }, ...ts] : ts;
+    events.forEach((t, i) => {
+      const len = Math.min(end, events[i + 1]?.ticks ?? end) - t.ticks;
       const key = Math.round(t.bpm);
-      total.set(key, (total.get(key) || 0) + Math.max(0, len));
+      const seconds = Math.max(0, len) * 60 / (midi.header.ppq * t.bpm);
+      total.set(key, (total.get(key) || 0) + seconds);
     });
     return [...total.entries()].sort((a, b) => b[1] - a[1])[0][0];
   }
@@ -116,6 +121,9 @@
   // 같은 시점에 울리는 음 중 가장 높은 음을 멜로디로 (skyline)
   function skyline(notes) {
     const s = [...notes].sort((a, b) => a.start - b.start || b.pitch - a.pitch);
+    // 한 성부뿐인 트랙의 음역 이동은 그대로 보존한다. 짧은 레가토 겹침은 허용한다.
+    const mono = s.every((n, i) => !i || (n.start - s[i - 1].start > 0.06
+      && s[i - 1].start + s[i - 1].dur <= n.start + 0.1));
     const mel = [];
     const recent = [];
     let i = 0;
@@ -129,9 +137,10 @@
       }
       i = j;
       const prev = mel[mel.length - 1];
+      if (prev && t - (prev.start + prev.dur) >= 2) recent.length = 0;
       const avg = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : top.pitch;
       if (prev && prev.start + prev.dur > t + 0.1 && prev.pitch > top.pitch) continue; // 지속음 아래의 내성
-      if (recent.length >= 4 && top.pitch < avg - 12) continue; // 멜로디가 쉬는 사이의 반주음
+      if (!mono && recent.length >= 4 && top.pitch < avg - 12) continue;
       if (prev && prev.start + prev.dur > t) prev.dur = Math.max(0.125, t - prev.start);
       mel.push({ ...top, src: top });
       recent.push(top.pitch);
@@ -215,7 +224,7 @@
     }
     const ranking = [...byTrack.entries()]
       .filter(([, ns]) => ns.length >= 4)
-      .map(([id, ns]) => ({ id, ...trackScore(ns, trackInfo[id], bars, meter) }))
+      .map(([id, ns]) => ({ id, count: ns.length, ...trackScore(ns, trackInfo[id], bars, meter) }))
       .sort((a, b) => b.score - a.score);
 
     let used = [];
@@ -403,7 +412,7 @@
       original: notes,
       chords,
       melodyTracks: used,
-      trackRanking: ranking.map((r) => ({ id: r.id, score: r.score, ...(input.tracks || [])[r.id] })),
+      trackRanking: ranking.map((r) => ({ ...input.tracks?.[r.id], id: r.id, score: r.score, count: r.count })),
     };
   }
 
@@ -412,14 +421,19 @@
   function rescale(song, factor) {
     if (!factor || factor === 1) return song;
     const sc = (n) => ({ ...n, start: n.start * factor, dur: n.dur * factor });
+    const bars = Math.max(1, Math.ceil(song.bars * factor - 1e-6));
+    const chords = song.chords.map(sc);
+    // 홀수 마디를 절반으로 줄일 때 남은 반 마디는 직전 화음을 유지한다.
+    const last = chords[chords.length - 1];
+    if (last) last.dur = bars * song.meter - last.start;
     return {
       ...song,
       bpm: Math.round(song.bpm * factor),
-      bars: Math.max(1, Math.ceil(song.bars * factor - 1e-6)),
+      bars,
       melody: song.melody.map(sc),
       accomp: song.accomp.map(sc),
       original: song.original.map(sc),
-      chords: song.chords.map(sc),
+      chords,
       timeScale: factor,
     };
   }
