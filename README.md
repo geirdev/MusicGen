@@ -12,25 +12,41 @@ Save a `.musicgen` project to keep working later. Export MIDI, WAV, MP3 or a two
 
 This opens `http://localhost:8765` in your browser. Press `Ctrl+C` in the terminal to stop it.
 
-Running the app requires only Python 3 and a modern browser. Tone.js and the MIDI parser are bundled in `vendor/`. Instrument samples, fonts, the audio-to-MIDI model and the MP3 encoder use the network. If a sample set can't be loaded, a similar synth sound plays instead.
+Running the app requires only Python 3 and a modern browser. Tone.js, the MIDI parser and the abcjs notation renderer are bundled in `vendor/`. Instrument samples, fonts, the audio-to-MIDI model and the MP3 encoder use the network. If a sample set can't be loaded, a similar synth sound plays instead.
 
-## Quick start
+## Workspaces
 
-1. Choose a demo, drop a MIDI file from `samples/` on the yellow panel or click **새 곡 작곡하기** to compose. You can also drop a recording or an existing `.musicgen` file.
-2. Select **밴드 편곡** (band) or **피아노 솔로** (solo piano), then choose a style. Use the play button or space bar. **원곡 듣기** plays the source, including the actual recording for audio imports.
-3. For multi-track files, use **멜로디 트랙** to pick a different lead. Do this before editing the song. Changing tracks after a structural edit restarts from the imported music and can be undone.
-4. Use **새 변주 만들기** to try another arrangement with the same settings. Click in the piano roll or chord chart to play from that location.
-5. Open **파트별 믹서** to change the level, stereo pan and reverb of each part. **솔로** isolates one or more parts. Use **들을 파트** to mute parts.
-6. Choose **저장** and the format you want.
+Start in **감상** and press play to hear the current song. To import a file, choose **곡 열기** or drop a MIDI file, recording or `.musicgen` project anywhere on the page. Try one of the MIDI files in `samples/`. **곡 열기 → 새 곡 작곡하기** opens the composer.
+
+| Tab | What you can do |
+| --- | --- |
+| 감상 | Listen, pause, skip ten seconds, scrub, change listening volume, compare the original or pick a demo |
+| 악보 | Read sheet music or the chord chart, follow playback or play from a measure |
+| 피아노롤 | See the individual parts, compare the source melody and play from a selected beat |
+| 편곡 | Choose a band style or solo piano genre, adjust rhythm and harmony, change the playing difficulty or generate another variation |
+| 곡 편집 | Lock chords, rewrite sections, set the melody track and correct the recording's beat grid |
+| 사운드 | Mix parts, change instruments and adjust the equalizer |
+
+[Listening screen](docs/listening.jpg) · [Piano score](docs/sheet.jpg)
+
+Changing tabs keeps playback running in the bottom player. Click its song title to return to **감상**. The main tabs work with Left, Right, Home, End and browser history. On narrow screens **편곡 → 스타일** opens the style picker separately from the settings. Use **저장** in any tab to save or export.
+
+## Reading the score
+
+Open **악보 → 오선보** for a lead sheet with melody and chords in band mode or both staves in piano mode. To change instrumentation, choose **편곡 → 피아노 솔로** or **밴드 편곡**. The score always shows the arrangement. Selecting **원곡 듣기** in the listening view plays the source and suspends score tracking.
+
+- Click a measure to play from there. **자동 넘김** turns pages during playback. Paging manually while listening turns this option off so you can look ahead.
+- Choose a zoom level for larger or smaller notation. **잔음 정리** simplifies overlapping sustains within each hand for reading. Turn it off to see the full quantized lengths. It leaves playback and MusicXML unchanged.
+- **악보 → 코드 차트** shows the arrangement by section. Open **곡 편집 → 코드 편집** to change source chords.
 
 ## Editing and practice
 
 The editor and playback loop use different bar numbers.
 
-- **Original bars** are in **원곡 코드 · 선율 · 구성 편집** under the chord chart. Click a bar, choose a root and chord quality or try a suggestion. You can split the bar into two chords. **적용** locks the choice across styles and variations. **자동으로** returns that bar to automatic harmony.
-- **선율 다시 작곡** rewrites the melody in the selected range for a chosen mood. **구간 전조** shifts the range by the selected number of semitones, including locked chords. Click a section name to select its bars. Use the arrows to move it, duplicate or delete it, or append eight bars with **8마디 이어 작곡**.
-- **Arranged bars** include the intro, solo and ending. Choose the first and last bars above the piano roll and enable **구간 반복**. Clicking the roll or chart exits the loop. Exports cover the full arrangement.
-- In piano mode, **연주 난이도** limits simultaneous keys per hand to one for beginners or three for intermediate players. Advanced keeps the original texture. **한 손 간격** sets a maximum reach of 9, 12 or 16 semitones. Enable **자동 서스테인 페달** for sustained audio, MIDI CC64 and pedal markings.
+- **Original bars** are in **곡 편집 → 코드 편집**. Click a bar, choose a root and chord quality or try a suggestion. You can split the bar into two chords. **적용** locks the choice across styles and variations. **자동으로** returns that bar to automatic harmony.
+- In **곡 편집 → 선율과 구성**, **선율 다시 작곡** rewrites the melody in the selected range for a chosen mood. **구간 전조** shifts the range by the selected number of semitones, including locked chords. Click a section name to select its bars. Use the arrows to move it, duplicate or delete it, or append eight bars with **8마디 이어 작곡**.
+- **Arranged bars** include the intro, solo and ending. Open **구간 반복** in the score, piano roll or player. Choose the first and last bars, enable **반복 켜기** and press **완료**. Seeking exits the loop. Exports cover the full arrangement.
+- In piano mode, **편곡 → 난이도** limits simultaneous keys per hand to one for beginners or three for intermediate players. Advanced keeps the original texture. **한 손 간격** sets a maximum reach of 9, 12 or 16 semitones. Enable **자동 서스테인 페달** for sustained audio, MIDI CC64 and pedal markings.
 
 ## Saving and reopening
 
@@ -42,13 +58,13 @@ The editor and playback loop use different bar numbers.
 | 편곡을 WAV로 / MP3로 | Stereo audio with the current sounds, mix and EQ. MP3 uses 192 kbps. |
 | 오디오를 바꾼 MIDI / 작곡한 곡을 MIDI로 | Transcribed notes or the composed melody and accompaniment before arrangement |
 
-**Audio projects include a copy of the original recording.** Consider this before sharing a project. MIDI imports are stored as parsed song data. Drop a project on the yellow panel to reopen it. Undo and redo cover up to 40 song edits during the current session. Reopening starts a new history.
+**Audio projects include a copy of the original recording.** Consider this before sharing a project. MIDI imports are stored as parsed song data. Drop a project on the page to reopen it. Undo and redo cover up to 40 song edits during the current session. Reopening starts a new history.
 
-Mute and solo affect the arrangement exports, including MIDI and MusicXML. Volume, pan, reverb and EQ affect playback and the WAV/MP3 files. Audio export runs in a separate browser frame. Cancelling a render leaves playback available.
+Mute and solo affect the arrangement exports, including MIDI and MusicXML. Mixer levels, pan, reverb and EQ affect playback and the WAV/MP3 files. The player volume control affects listening only. Audio export runs in a separate browser frame. Cancelling a render leaves playback available.
 
 ## Band styles
 
-Picking a style switches the screen colors and resets tempo, swing, harmony and form to that style's defaults.
+Picking a style resets tempo, swing, harmony and form to that style's defaults.
 
 MusicGen can count a slow song in double time, or a fast song in half time for styles such as R&B and reggae. It then fits the tempo to the style's range. The melody may speed up or slow down when the source falls outside that range.
 
@@ -90,7 +106,7 @@ Choose a bright, calm, sad, exciting, dreamy or jazzy mood. Each has its own cho
 
 The composer repeats and varies a melodic motif. It favors chord tones on strong beats, stepwise motion and rests between phrases. The bridge climbs into a higher register.
 
-The composed song is arranged right away with the current band style or piano genre. **Compose again with the same settings** (같은 설정으로 다시 작곡) under the title writes another one.
+The composed song is arranged right away with the current band style or piano genre. **Compose again with the same settings** (같은 설정으로 다시 작곡) under **곡 편집 → 원곡 정보** writes another one.
 
 ## Audio to MIDI
 
@@ -103,7 +119,7 @@ WAV, MP3 and other audio files are transcribed in the browser with Spotify's [Ba
 
 Recordings of a single instrument or a clear lead line work best. Full band mixes give a rougher result. Use a recording between 2 seconds and 10 minutes long. Browser codec support varies.
 
-Analysis starts in 4/4. Open **오디오 박자 보정** to set the original BPM, first downbeat in milliseconds and meter (3/4 or 4/4). **원본 다시 분석** rebuilds the song from the original note detection times. This replaces song edits, so use it before editing or use **실행 취소** to recover the previous version.
+Analysis starts in 4/4. Open **곡 편집 → 원곡 정보 → 오디오 박자 보정** to set the original BPM, first downbeat in milliseconds and meter (3/4 or 4/4). **원본 다시 분석** rebuilds the song from the original note detection times. This replaces song edits, so use it before editing or use **실행 취소** to recover the previous version.
 
 ## Instrument sets
 
@@ -154,7 +170,7 @@ The same settings and variation number always produce the same arrangement.
 
 ## Limitations
 
-- If melody detection picks the wrong part, choose a track under **멜로디 트랙**.
+- If melody detection picks the wrong part, choose a track under **곡 편집 → 원곡 정보 → 멜로디 트랙**. Changing the track after structural edits reanalyzes the original song. You can undo this change.
 - The arranger keeps the melody and chords and replaces the original accompaniment, including riffs, bass lines and interludes. Songs whose identity is a backing riff will sound quite different.
 - Audio transcription of dense mixes is approximate. Meter and downbeat correction cannot recover missing notes.
 - Tempo changes within a song are ignored (the longest-held tempo is used). Bars lasting three quarter notes, including 6/8, use 3/4 patterns. The remaining meters use 4/4.
@@ -174,7 +190,7 @@ The same settings and variation number always produce the same arrangement.
 | [Tone.js](https://github.com/Tonejs/Tone.js), @tonejs/midi | MIT |
 | [lamejs](https://github.com/zhuker/lamejs) MP3 encoder | LGPL 3.0 |
 
-The same list is in the app under **Sounds and licenses** (사용한 소리와 라이선스) at the bottom of the page.
+The sound credits are also available under **사운드 → 악기 소리 → 사용한 소리와 라이선스**. [abcjs](https://github.com/paulrosen/abcjs) renders the sheet music under the [MIT license](vendor/abcjs_basic.LICENSE).
 
 ## Tests
 
@@ -192,13 +208,18 @@ node tests/browser.cjs
 MUSICGEN_BROWSER=webkit node tests/browser.cjs
 ```
 
-Set `MUSICGEN_URL` for a different local address. The browser test blocks external requests and checks the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. Live samples, audio transcription and MP3 encoding require separate online checks.
+Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. Live samples, audio transcription and MP3 encoding require separate online checks.
 
 ## Files
 
 ```
 index.html         Page
-css/style.css      Styles
+css/style.css      Workspace layout, controls and dialogs
+css/player.css     Listening layout and persistent playback controls
+css/sheet.css      Score page and measure highlights
+js/workspace.js    Tabs, keyboard navigation and URL history
+js/cover.js        Repeatable cover illustrations
+js/timeline.js     Playback overview and seeking
 js/theory.js       Chord types, scales, key detection, seeded random numbers
 js/styles.js       Band style definitions (patterns, chord colors, instruments, colors)
 js/analyze.js      Melody, key, chord and tempo analysis for MIDI
@@ -218,11 +239,13 @@ js/mixer.js        Per-part controls and solo/mute selection
 js/player.js       Instrument sets, playback and offline audio graph
 js/jobs.js         Isolated audio render jobs and cancellation
 js/encode.js       MIDI, WAV and MP3 writers
-js/score.js        Two-staff MusicXML writer
+js/score.js        Shared notation grid and two-staff MusicXML writer
+js/notation.js     ABC notation, release simplification and bar positions
+js/sheet.js        Rendered score pages and playback tracking
 js/roll.js         Piano roll, chord chart
 js/app.js          UI wiring
 serve.py, run.sh   Local server
 samples/           Test MIDI files
 tests/             Node and optional browser tests
-vendor/            Bundled Tone.js and MIDI distributions and licenses
+vendor/            Bundled Tone.js, MIDI and abcjs distributions and licenses
 ```
