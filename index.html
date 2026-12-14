@@ -123,6 +123,12 @@
         <h2>편곡 보기</h2>
         <label class="toggle"><input type="checkbox" id="show-original" checked>원곡 멜로디 윤곽</label>
       </div>
+      <div class="tool-row" id="loop-tools">
+        <label class="toggle"><input type="checkbox" id="loop">구간 반복</label>
+        <label>시작 <input type="number" id="loop-start" min="1" value="1"></label>
+        <label>끝 <input type="number" id="loop-end" min="1" value="4"></label>
+        <span class="hint">편곡 마디 기준</span>
+      </div>
       <div class="roll" id="roll">
         <canvas id="roll-canvas"></canvas>
         <div class="roll-spacer"></div>
@@ -164,6 +170,15 @@
 
   <section class="chart" aria-label="코드 차트">
     <h2>코드 차트 <span>마디를 누르면 거기서부터 재생합니다</span></h2>
+    <details class="editor" id="edit-panel">
+      <summary>원곡 코드 편집</summary>
+      <div class="tool-row">
+        <button type="button" class="ghost small" id="undo" disabled>실행 취소</button>
+        <button type="button" class="ghost small" id="redo" disabled>다시 실행</button>
+        <span class="hint">아래에서 원곡 마디를 고르세요. 강조한 코드는 스타일과 변주를 바꿔도 유지됩니다.</span>
+      </div>
+      <div class="chart-grid" id="source-bars"></div>
+    </details>
     <div id="chart"></div>
   </section>
 
@@ -173,6 +188,28 @@
       <ul id="credits"></ul>
     </details>
   </footer>
+
+  <dialog id="chord-dialog" aria-labelledby="chord-title">
+    <form id="chord-form">
+      <h2 id="chord-title"></h2>
+      <p class="dialog-sub">원곡의 이 마디가 나오는 모든 구간에 적용합니다.</p>
+      <div class="chord-pair">
+        <label>근음<select id="first-root"></select></label>
+        <label>화음<select id="first-quality"></select></label>
+      </div>
+      <label class="toggle"><input id="split-chord" type="checkbox">마디를 반으로 나누기</label>
+      <div class="chord-pair" id="second-chord" hidden>
+        <label>뒷부분 근음<select id="second-root"></select></label>
+        <label>뒷부분 화음<select id="second-quality"></select></label>
+      </div>
+      <div class="tool-row">대리코드 추천 <span id="suggestions"></span></div>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="clear-chord">자동으로</button>
+        <button type="button" class="ghost" id="cancel-chord">취소</button>
+        <button type="submit" class="primary">적용</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="compose-dialog" aria-labelledby="compose-title">
     <form method="dialog" id="compose-form">
@@ -226,6 +263,7 @@
   <script src="js/theory.js"></script>
   <script src="js/styles.js"></script>
   <script src="js/analyze.js"></script>
+  <script src="js/editor.js"></script>
   <script src="js/arrange.js"></script>
   <script src="js/piano.js"></script>
   <script src="js/compose.js"></script>

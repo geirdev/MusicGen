@@ -31,7 +31,7 @@
     opts: { style: 'swing', genre: 'popballad', swing: 0.6, impro: 0.55, harmony: 'tension', form: 'solo', bass: 'auto', tempo: 120 },
   };
   const player = new JZ.Player();
-  const roll = new JZ.Roll($('roll'), $('roll-canvas'), (beat) => playArr(beat));
+  const roll = new JZ.Roll($('roll'), $('roll-canvas'), seek);
   let chart = null;
   let busy = null;
   let playRequest = 0;
@@ -148,6 +148,10 @@
     stop();
     state.input = input;
     state.song = song;
+    editor.reset();
+    $('loop').checked = false;
+    $('loop-start').value = 1;
+    $('loop-end').value = 4;
     state.source = source;
     state.audio = audio;
     state.seed = 1;
@@ -312,6 +316,7 @@
     const v = e.target.value;
     stop();
     state.song = JZ.analyze(state.input, { melodyTrack: v === 'auto' ? undefined : Number(v) });
+    editor.reset();
     $('melody-hint').textContent = `지금: ${describeMelody()}`;
     regenerate();
     setStatus(`멜로디를 ${v === 'auto' ? '자동 선택' : trackLabel(Number(v))}(으)로 바꿨습니다.`);
@@ -408,6 +413,34 @@
 
   // ---------- 편곡 ----------
 
+  const editor = JZ.createEditor(() => state.song, song => {
+    state.song = song;
+    regenerate();
+    setStatus('수정한 곡을 편곡에 반영했습니다.');
+  });
+
+  function loopRange() {
+    const { meter, total } = state.arr;
+    const count = Math.ceil(total / meter);
+    const bound = (id, min) => {
+      const el = $(id);
+      el.max = count;
+      el.value = Math.max(min, Math.min(count, Math.round(Number(el.value) || min)));
+      return Number(el.value);
+    };
+    const start = bound('loop-start', 1);
+    const end = bound('loop-end', start);
+    return { from: (start - 1) * meter, to: Math.min(end * meter, total) };
+  }
+  $('loop-tools').addEventListener('change', () => {
+    loopRange();
+    if (state.playing === 'arr') playArr(barStart(player.position()));
+  });
+  function seek(beat) {
+    $('loop').checked = false;
+    playArr(beat);
+  }
+
   const barStart = (beat) => Math.floor(Math.min(beat, state.arr.total - 1) / state.arr.meter) * state.arr.meter;
 
   function regenerate() {
@@ -416,8 +449,9 @@
     const song = JZ.rescale(state.song, state.timeScale);
     const o = { ...state.opts, seed: state.seed };
     state.arr = state.mode === 'piano' ? JZ.arrangePiano(song, o) : JZ.arrange(song, o);
+    loopRange();
     roll.setData(state.arr, song);
-    chart = JZ.renderChart($('chart'), state.arr, (beat) => playArr(beat));
+    chart = JZ.renderChart($('chart'), state.arr, seek);
     renderFacts();
     updateClock(null);
     if (resumeAt != null) playArr(barStart(resumeAt));
@@ -462,7 +496,8 @@
     if (missing.length) setStatus(`${[...new Set(missing)].join(', ')} 샘플을 받지 못해 비슷한 합성음으로 연주합니다.`, true);
     else if (/불러오는 중/.test($('status').textContent)) setStatus('');
     applyMutes();
-    player.play(arr, fromBeat);
+    const range = $('loop').checked ? loopRange() : null;
+    player.play(arr, range ? range.from : fromBeat, range?.to);
     setPlaying('arr');
   }
 

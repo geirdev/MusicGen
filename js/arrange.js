@@ -621,7 +621,7 @@
     let best = null, bestS = Infinity;
     for (const v of voicingsFor(ch)) {
       let s = Math.abs((v[0] + v[v.length - 1]) / 2 - 59) * 0.35;
-      if (prev) for (let i = 0; i < v.length; i++) s += Math.abs(v[i] - prev[i]) * 0.5;
+      if (prev) for (let i = 0; i < Math.min(prev.length, v.length); i++) s += Math.abs(v[i] - prev[i]) * 0.5;
       const top = v[v.length - 1];
       if (top > floor - 2) s += (top - floor + 2) * 3;
       if (s < bestS) { bestS = s; best = v; }
@@ -998,7 +998,7 @@
     const pentaIv = song.key.mode === 'major' ? [0, 2, 3, 4, 7, 9] : [0, 3, 5, 6, 7, 10];
     range.penta = new Set(pentaIv.map((i) => mod12(song.key.tonic + i)));
 
-    const headChords = jazzify(song, level, rng, S);
+    const headChords = JZ.applyOverrides(song, jazzify(song, level, rng, S));
     const timeline = [];
     const sections = [];
     let cursor = 0;
@@ -1064,7 +1064,7 @@
     const finalHit = Math.max(lastChord.start - 0.5, lastMel ? Math.round(lastMel.start * 2) / 2 : lastChord.start);
     let total = Math.ceil(finalHit + meter + 1);
     lastChord.dur = total - lastChord.start;
-    lastChord.type = fam(lastChord.type) === 'maj' && level > 0 ? '69' : lastChord.type;
+    lastChord.type = !lastChord.locked && fam(lastChord.type) === 'maj' && level > 0 ? '69' : lastChord.type;
     sections.push({ name: '엔딩', kind: 'ending', start: Math.floor(finalHit / meter) * meter, bars: 1 });
     if (lastMel) lastMel.dur = Math.max(lastMel.dur, total - lastMel.start - 0.4);
 

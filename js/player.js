@@ -427,7 +427,7 @@
       return needs.filter(([k]) => !this.bankMaps[k]).map(([, label]) => label);
     }
 
-    play(arr, fromBeat = 0) {
+    play(arr, fromBeat = 0, loopEnd = null) {
       this.stop();
       const T = Tone.Transport;
       const ctx = this._ctx(arr);
@@ -435,18 +435,24 @@
       if (arr.fx && arr.fx.crackle) this.g.crackle.start();
       this.spb = 60 / arr.bpm;
       this.fromBeat = fromBeat;
+      if (loopEnd != null) {
+        T.setLoopPoints(0, (loopEnd - fromBeat) * this.spb);
+        T.loop = true;
+      }
       for (const n of arr.notes) {
         // 경계보다 살짝 앞당긴 타격음은 첫 박에 붙이고, 길게 끌던 음은 남은 만큼 복원한다.
+        if (loopEnd != null && n.start >= loopEnd - 0.03) continue;
         const offset = n.start - fromBeat;
         const held = offset < -0.03;
         if (held && (n.part === 'drums' || n.dur + offset <= 0.01)) continue;
         const at = Math.max(0, offset) * this.spb;
-        const dur = Math.max(0.04, (held ? n.dur + offset : n.dur) * this.spb);
+        let dur = Math.max(0.04, (held ? n.dur + offset : n.dur) * this.spb);
+        if (loopEnd != null) dur = Math.min(dur, (loopEnd - fromBeat) * this.spb - at);
         T.schedule((time) => {
           if (!this.muted[n.part]) this.g.trigger(n, time, dur, ctx);
         }, at);
       }
-      T.schedule((time) => Tone.Draw.schedule(() => this._finished(), time), (arr.total - fromBeat) * this.spb + 1.5);
+      if (loopEnd == null) T.schedule((time) => Tone.Draw.schedule(() => this._finished(), time), (arr.total - fromBeat) * this.spb + 1.5);
       T.start('+0.08');
       this.playing = true;
     }
@@ -476,6 +482,7 @@
       const T = Tone.Transport;
       T.stop();
       T.cancel(0);
+      T.loop = false;
       this.playing = false;
       if (this._audio) {
         const a = this._audio;

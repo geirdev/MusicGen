@@ -122,7 +122,7 @@
     if (G.triads && level === 0) chords = song.chords.map((c) => ({ root: c.root, type: TRIAD_OF[c.q] || 'maj', start: c.start, dur: c.dur }));
     else chords = JZ.ARR.jazzify(song, level, rng, G);
     if (G.dominant) chords = chords.map((c) => toDominant(c, song));
-    return chords;
+    return JZ.applyOverrides(song, chords);
   }
 
   // 화음 구성음으로 쌓을 수 있는 자리 (lo~hi 안, size음, 앞 화음과 가깝게)
@@ -696,8 +696,8 @@
     const tail = G.ending === 'cadenza' ? 3 : G.ending === 'bell' ? 2 : 0;
     let total = Math.ceil(finalHit + meter + tail);
     lastChord.dur = total - lastChord.start;
-    if (G.dominant) lastChord.type = 'dom9';
-    else if (level > 0 && fam(lastChord.type) === 'maj') lastChord.type = '69';
+    if (!lastChord.locked && G.dominant) lastChord.type = 'dom9';
+    else if (!lastChord.locked && level > 0 && fam(lastChord.type) === 'maj') lastChord.type = '69';
     rh = rh.filter((n) => n === lastMel || n.start < finalHit - EPS);
 
     // ---- 왼손 (오른손 아래에 머물도록) ----
