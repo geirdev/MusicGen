@@ -1048,13 +1048,14 @@
 
     // 멜로디
     const melody = [];
+    const append = (notes) => { for (const n of notes) melody.push(n); };
     const headLevel = o.form === 'solo' ? o.impro * 0.7 : o.impro;
-    melody.push(...varyMelody(song.melody, headStart, shift, chordAt, song.key, headLevel, range, rng, S.orn));
+    append(varyMelody(song.melody, headStart, shift, chordAt, song.key, headLevel, range, rng, S.orn));
     if (o.form === 'solo') {
       const motifs = motifsFrom(song.melody.map((n) => ({ ...n, pitch: n.pitch + shift })));
-      melody.push(...improvise(soloStart, soloStart + soloBars * meter, chordAt, range, clamp(o.impro, 0.2, 1), motifs, rng, S.solo));
+      append(improvise(soloStart, soloStart + soloBars * meter, chordAt, range, clamp(o.impro, 0.2, 1), motifs, rng, S.solo));
       const outMel = song.melody.filter((n) => n.start >= outOffset - EPS).map((n) => ({ ...n, start: n.start - outOffset }));
-      melody.push(...varyMelody(outMel, outStart, shift, chordAt, song.key, Math.min(1, o.impro * 0.9), range, rng, S.orn));
+      append(varyMelody(outMel, outStart, shift, chordAt, song.key, Math.min(1, o.impro * 0.9), range, rng, S.orn));
     }
 
     // 엔딩: 마지막 멜로디 음에 모두 같이 떨어진다

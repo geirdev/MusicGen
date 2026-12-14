@@ -4,10 +4,30 @@
 (function (root) {
   const JZ = (root.JZ = root.JZ || {});
 
-  const BP_URL = 'https://cdn.jsdelivr.net/npm/@spotify/basic-pitch@1.0.1/+esm';
-  const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@spotify/basic-pitch@1.0.1/model/model.json';
   const MAX_SECONDS = 600;
-  let lib = null, model = null;
+
+  async function detectNotes(mono, onProgress, signal) {
+    signal.throwIfAborted();
+    const worker = new Worker('js/pitch-worker.js', { type: 'module' });
+    let abort;
+    try {
+      return await new Promise((resolve, reject) => {
+        abort = () => reject(signal.reason);
+        signal.addEventListener('abort', abort, { once: true });
+        worker.onerror = () => reject(new Error('음표 분석을 시작하지 못했습니다.'));
+        worker.onmessage = ({ data }) => {
+          if (data.error) reject(new Error(data.error));
+          else if (data.notes) resolve(data.notes);
+          else onProgress({ stage: 'transcribe', p: data.p });
+        };
+        const samples = mono.getChannelData(0).slice();
+        worker.postMessage(samples, [samples.buffer]);
+      });
+    } finally {
+      signal.removeEventListener('abort', abort);
+      worker.terminate();
+    }
+  }
 
   async function decode(file) {
     const data = await file.arrayBuffer();
@@ -32,7 +52,7 @@
   // 음 시작 세기 곡선의 자기상관으로 템포를, 격자에 가장 잘 맞는 위치로 첫 박을 찾는다
   function estimateBeat(notes) {
     const hop = 0.01;
-    const end = Math.max(...notes.map((n) => n.t)) + 1;
+    const end = notes.reduce((m, n) => Math.max(m, n.t), 0) + 1;
     const env = new Float32Array(Math.ceil(end / hop) + 2);
     for (const n of notes) env[Math.round(n.t / hop)] += n.amp;
     const sm = new Float32Array(env.length);
@@ -66,32 +86,19 @@
   }
 
   // onProgress({ stage: 'decode'|'model'|'transcribe'|'beat', p: 0..1 })
-  async function transcribeAudio(file, onProgress = () => {}) {
+  async function transcribeAudio(file, onProgress = () => {}, signal = new AbortController().signal) {
     onProgress({ stage: 'decode', p: 0 });
     const audio = await decode(file);
+    signal.throwIfAborted();
     if (audio.duration > MAX_SECONDS) throw new Error('10분이 넘는 오디오는 아직 바꿀 수 없습니다. 앞부분만 잘라서 넣어 주세요.');
     if (audio.duration < 2) throw new Error('오디오가 너무 짧습니다 (2초 미만).');
     const mono = await toMono22k(audio);
+    signal.throwIfAborted();
 
     onProgress({ stage: 'model', p: 0 });
-    try {
-      lib = lib || (await import(BP_URL));
-      model = model || new lib.BasicPitch(MODEL_URL);
-    } catch (e) {
-      lib = null;
-      model = null;
-      throw new Error('변환 모델을 받지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
-    }
-    const frames = [], onsets = [], contours = [];
-    await model.evaluateModel(mono, (f, o, c) => {
-      frames.push(...f);
-      onsets.push(...o);
-      contours.push(...c);
-    }, (p) => onProgress({ stage: 'transcribe', p }));
-
+    const events = await detectNotes(mono, onProgress, signal);
+    signal.throwIfAborted();
     onProgress({ stage: 'beat', p: 0 });
-    // 너무 짧은 잡음 음표는 버린다 (최소 약 0.09초)
-    const events = lib.noteFramesToTime(lib.addPitchBendsToNoteEvents(contours, lib.outputToNotesPoly(frames, onsets, 0.45, 0.3, 8, true, null, null, true)));
     const raw = events
       .filter((e) => e.pitchMidi >= 28 && e.pitchMidi <= 100 && e.amplitude > 0.12)
       .map((e) => ({ t: e.startTimeSeconds, d: e.durationSeconds, pitch: e.pitchMidi, amp: e.amplitude }));
@@ -106,7 +113,7 @@
       // 높은 음과 낮은 음을 나눠 두면 멜로디 고르기가 쉬워진다
       track: n.pitch >= 55 ? 0 : 1,
     }));
-    const lead = Math.ceil(Math.max(0, -Math.min(...notes.map((n) => n.start))));
+    const lead = Math.ceil(Math.max(0, -notes.reduce((m, n) => Math.min(m, n.start), 0)));
     if (lead) notes = notes.map((n) => ({ ...n, start: n.start + lead }));
     const count = (k) => notes.filter((n) => n.track === k).length;
     return {

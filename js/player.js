@@ -359,7 +359,7 @@
               return map;
             })
             .catch(() => null);
-          return this._banks[key];
+          return this._banks[key].then(map => { if (!map) delete this._banks[key]; return map; });
         } else {
           const [set, name] = key.split('/');
           const snd = Object.keys(GM_NAMES).find((k) => GM_NAMES[k] === name);
@@ -377,7 +377,9 @@
           })
           .catch(() => null);
       }
-      return this._banks[key];
+      const loading = this._banks[key];
+      loading.then(map => { if (!map && this._banks[key] === loading) delete this._banks[key]; });
+      return loading;
     }
 
     setSoundSet(key) {
@@ -470,6 +472,7 @@
     }
 
     stop() {
+      if (typeof Tone === 'undefined') return;
       const T = Tone.Transport;
       T.stop();
       T.cancel(0);
@@ -503,7 +506,7 @@
 
     // 오프라인 렌더 → AudioBuffer. onProgress(0..1)
     async render(arr, { muted = {}, onProgress = () => {}, onStatus = () => {} } = {}) {
-      await this.init();
+      await this._loadBank('salamander');
       await this.prepare(arr, onStatus);
       const spb = 60 / arr.bpm;
       const duration = arr.total * spb + 3;
@@ -638,11 +641,14 @@
   // 편곡 → MIDI 파일 (Uint8Array). 악기 번호는 스타일의 소리에 맞춘 GM 프로그램
   const GM_PROGRAM = { piano: 0, rhodes: 4, clav: 7, nylon: 24, upright: 32, electric: 33, sub: 38 };
 
-  function exportMidi(arr, muted) {
+  // @tonejs/midi 2.x는 문자열의 각 문자를 한 바이트로 기록한다.
+  const midiText = (name) => Array.from(new TextEncoder().encode(name), b => String.fromCharCode(b)).join('');
+
+  function exportMidi(arr, muted = {}) {
     const midi = new Midi();
     midi.header.setTempo(arr.bpm);
     midi.header.timeSignatures.push({ ticks: 0, timeSignature: [arr.meter, 4], measures: 0 });
-    midi.header.name = arr.name;
+    midi.header.name = midiText(arr.name);
     midi.header.update();
     const ppq = midi.header.ppq;
     const sound = arr.sound || { lead: 'piano', comp: 'piano', bass: 'upright' };
@@ -674,7 +680,7 @@
     const midi = new Midi();
     midi.header.setTempo(song.bpm);
     midi.header.timeSignatures.push({ ticks: 0, timeSignature: [song.meter, 4], measures: 0 });
-    midi.header.name = song.name;
+    midi.header.name = midiText(song.name);
     midi.header.update();
     const ppq = midi.header.ppq;
     const byTrack = new Map();
@@ -685,7 +691,7 @@
     [...byTrack.keys()].sort((a, b) => a - b).forEach((id, i) => {
       const info = (tracksInfo || [])[id] || {};
       const tr = midi.addTrack();
-      tr.name = info.name || `Track ${i + 1}`;
+      tr.name = midiText(info.name || `Track ${i + 1}`);
       tr.channel = i >= 9 ? i + 1 : i;
       tr.instrument.number = info.program || 0;
       for (const n of byTrack.get(id)) {

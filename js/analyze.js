@@ -92,7 +92,7 @@
   // 가장 오래 쓰인 박자 → 3 또는 4
   function mainMeter(input) {
     const sigs = input.timeSigs && input.timeSigs.length ? input.timeSigs : [{ beat: 0, num: (input.timeSig || [4, 4])[0], den: (input.timeSig || [4, 4])[1] }];
-    const end = Math.max(...input.notes.map((n) => n.start + n.dur), 1);
+    const end = Math.max(JZ.endOf(input.notes), 1);
     let three = 0, other = 0;
     sigs.forEach((s, i) => {
       const len = Math.max(0, (i + 1 < sigs.length ? sigs[i + 1].beat : end) - s.beat);
@@ -240,7 +240,7 @@
       melody = skyline(byTrack.get(best.id));
       used = [best.id];
       // 주 멜로디가 2마디 이상 쉬면 다음 후보 트랙으로 메운다 (간주의 리드 기타, 인트로 리프 등)
-      const end = Math.max(...notes.map((n) => n.start + n.dur));
+      const end = JZ.endOf(notes);
       for (const cand of ranking.slice(1, 4)) {
         if (cand.score < best.score - 3 || cand.mono < 0.6 || cand.mean < 52) continue;
         const gaps = gapsOf(melody, end, 2 * meter);
@@ -250,7 +250,7 @@
           const inGap = byTrack.get(cand.id).filter((n) => n.start >= g0 + 0.25 && n.start < g1 - 0.25);
           const part = skyline(inGap);
           for (const m of part) m.dur = Math.min(m.dur, g1 - m.start);
-          melody.push(...part);
+          for (const n of part) melody.push(n);
           added += part.length;
         }
         if (added) used.push(cand.id);
@@ -329,13 +329,18 @@
   function analyzeChords(all, melody, accomp, key, meter, bars) {
     const hasAccomp = accomp.length >= melody.length * 0.3;
     const melodySet = new Set(melody);
+    // 겹치는 음만 해당 구간의 히스토그램에 전달한다.
+    const sorted = [...all].sort((a, b) => a.start - b.start);
+    let active = [], next = 0;
     const units = []; // 4/4는 반 마디, 3/4는 한 마디 단위
     const unitLen = meter === 4 ? 2 : 3;
     const perBar = meter / unitLen;
     for (let b = 0; b < bars; b++) {
       for (let u = 0; u < perBar; u++) {
         const t0 = b * meter + u * unitLen;
-        units.push({ t0, t1: t0 + unitLen, midBar: u > 0, ...segmentHist(all, t0, t0 + unitLen, melodySet, hasAccomp) });
+        active = active.filter(n => n.start + n.dur > t0);
+        while (next < sorted.length && sorted[next].start < t0 + unitLen) active.push(sorted[next++]);
+        units.push({ t0, t1: t0 + unitLen, midBar: u > 0, ...segmentHist(active, t0, t0 + unitLen, melodySet, hasAccomp) });
       }
     }
     const cands = [];
@@ -390,12 +395,13 @@
     notes = quantize(normalizeBars(notes, input.timeSigs, meter));
 
     // 앞쪽의 빈 마디는 잘라낸다
-    const first = Math.min(...notes.map((n) => n.start));
+    const first = notes.reduce((t, n) => Math.min(t, n.start), Infinity);
     const shift = Math.floor(first / meter) * meter;
     if (shift > 0) notes = notes.map((n) => ({ ...n, start: n.start - shift }));
 
-    const end = Math.max(...notes.map((n) => n.start + n.dur));
+    const end = JZ.endOf(notes);
     const bars = Math.max(1, Math.ceil((end - 0.05) / meter));
+    if (!Number.isFinite(bars) || bars > 4096) throw new Error('곡이 너무 깁니다. 4,096마디 이하로 나눠 주세요.');
     const { melody, accomp, used, ranking } = splitMelody(notes, input.tracks || [], meter, bars, opts.melodyTrack);
     const key = detectKey(notes);
     const all = [...melody, ...accomp];

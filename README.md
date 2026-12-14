@@ -17,7 +17,7 @@ The interface is in Korean.
 
 This opens `http://localhost:8765` in your browser. Press `Ctrl+C` in the terminal to stop it.
 
-You only need Python 3; there is nothing to install. An internet connection is required, because Tone.js, the instrument samples, the audio-to-MIDI model and the MP3 encoder are loaded from CDNs. Each is downloaded only when first needed. If a sample set can't be loaded, a similar synth sound plays instead.
+You only need Python 3; there is nothing to install. Tone.js and the MIDI parser are bundled in `vendor/`. Instrument samples, fonts, the audio-to-MIDI model and the MP3 encoder use the network. If a sample set can't be loaded, a similar synth sound plays instead.
 
 ## How to use
 
@@ -35,7 +35,11 @@ You only need Python 3; there is nothing to install. An internet connection is r
    - the arrangement as **WAV** or **MP3**, rendered offline with the chosen instrument set and equalizer,
    - for audio input, **the transcribed MIDI**; for composed songs, **the lead sheet as MIDI**.
 
-Test MIDI files are in `samples/`.
+Test MIDI files are in `samples/`. Inputs longer than 4,096 bars should be split before import. The audio analysis runs in a dedicated worker. Offline export uses an isolated audio context so cancelling the job leaves playback available.
+
+## Tests
+
+With Node.js 22, run `node --test tests/*.test.cjs`. No npm install is needed. The tests cover the demo and composer settings across all arrangers, timing, melody extraction, large inputs, seeking and MIDI metadata.
 
 ## Band styles
 

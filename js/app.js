@@ -33,7 +33,8 @@
   const player = new JZ.Player();
   const roll = new JZ.Roll($('roll'), $('roll-canvas'), (beat) => playArr(beat));
   let chart = null;
-  let busy = false;
+  let busy = null;
+  let playRequest = 0;
   const pianoGenres = () => JZ.PIANO_GENRES || {};
   const currentDef = () => (state.mode === 'piano' ? pianoGenres()[state.opts.genre] : JZ.STYLES[state.opts.style]);
   const fmtTime = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
@@ -53,9 +54,7 @@
   }
 
   const progress = {
-    cancelled: false,
     open(title, msg) {
-      this.cancelled = false;
       $('pg-title').textContent = title;
       $('pg-msg').textContent = msg;
       this.set(0);
@@ -72,15 +71,37 @@
       if ($('progress-dialog').open) $('progress-dialog').close();
     },
   };
-  $('pg-cancel').addEventListener('click', () => {
-    progress.cancelled = true;
+  function cancelJob() {
+    if (!busy) return;
+    busy.abort();
+    busy = null;
     progress.close();
     setStatus('작업을 취소했습니다.');
-  });
-  $('progress-dialog').addEventListener('cancel', () => {
-    progress.cancelled = true;
-    setStatus('작업을 취소했습니다.');
-  });
+  }
+  $('pg-cancel').addEventListener('click', cancelJob);
+  $('progress-dialog').addEventListener('cancel', cancelJob);
+
+  async function runJob(title, msg, work) {
+    if (busy) return;
+    stop();
+    const job = new AbortController();
+    busy = job;
+    progress.open(title, msg);
+    const update = (p, text) => { if (job === busy) progress.set(p, text); };
+    try {
+      await work(job.signal, update);
+    } catch (e) {
+      if (!job.signal.aborted) {
+        console.error(e);
+        setStatus(/[가-힣]/.test(e.message) ? e.message : '작업에 실패했습니다. 다시 시도해 주세요.', true);
+      }
+    } finally {
+      if (job === busy) {
+        busy = null;
+        progress.close();
+      }
+    }
+  }
 
   // ---------- 제목과 곡 정보 ----------
 
@@ -147,6 +168,7 @@
   }
 
   async function loadFile(file) {
+    if (busy) return;
     if (JZ.AUDIO_EXT.test(file.name)) return loadAudio(file);
     if (!/\.(mid|midi)$/i.test(file.name)) {
       setStatus('MIDI(.mid)나 오디오(.wav .mp3 .m4a) 파일만 불러올 수 있습니다.', true);
@@ -163,29 +185,19 @@
     }
   }
 
-  async function loadAudio(file) {
-    if (busy) return;
-    busy = true;
-    stop();
-    progress.open('오디오를 MIDI로 바꾸는 중', '음을 하나하나 찾고 있습니다. 처음 한 번은 변환 모델을 받아요.');
+  function loadAudio(file) {
     const span = { decode: [0, 0.05], model: [0.05, 0.15], transcribe: [0.15, 0.95], beat: [0.95, 1] };
     const msg = { decode: '오디오를 읽는 중…', model: '변환 모델을 준비하는 중… (처음 한 번만)', transcribe: '음을 찾는 중…', beat: '템포와 박을 맞추는 중…' };
-    try {
+    return runJob('오디오를 MIDI로 바꾸는 중', '음을 찾고 있습니다.', async (signal, update) => {
       const input = await JZ.transcribeAudio(file, ({ stage, p }) => {
         const [a, b] = span[stage];
-        progress.set(a + (b - a) * p, msg[stage]);
-      });
-      if (progress.cancelled) return;
+        update(a + (b - a) * p, msg[stage]);
+      }, signal);
+      signal.throwIfAborted();
       loadInput(input, 'audio');
       markDemo(null);
       setStatus(`오디오를 MIDI로 바꿨습니다. 음표 ${input.notes.length}개, 템포는 ${input.bpm} BPM으로 추정했어요. '원곡 듣기'는 원본 오디오를, 저장 메뉴의 '바꾼 MIDI'는 변환 결과를 줍니다.`);
-    } catch (e) {
-      console.error(e);
-      if (!progress.cancelled) setStatus(e.message || '오디오를 바꾸지 못했습니다.', true);
-    } finally {
-      progress.close();
-      busy = false;
-    }
+    });
   }
 
   function loadDemo(id) {
@@ -435,7 +447,9 @@
 
   async function playArr(fromBeat = 0) {
     if (!state.arr || busy) return;
+    const request = ++playRequest;
     await ensureAudio();
+    if (request !== playRequest) return;
     const arr = state.arr;
     $('play').disabled = true;
     let missing = [];
@@ -444,7 +458,7 @@
     } finally {
       $('play').disabled = false;
     }
-    if (state.arr !== arr) return; // 받는 사이에 편곡이 바뀌었다
+    if (request !== playRequest || state.arr !== arr) return; // 받는 사이에 편곡이 바뀌었다
     if (missing.length) setStatus(`${[...new Set(missing)].join(', ')} 샘플을 받지 못해 비슷한 합성음으로 연주합니다.`, true);
     else if (/불러오는 중/.test($('status').textContent)) setStatus('');
     applyMutes();
@@ -453,8 +467,10 @@
   }
 
   async function playOriginal() {
-    if (!state.song) return;
+    if (!state.song || busy) return;
+    const request = ++playRequest;
     await ensureAudio();
+    if (request !== playRequest) return;
     if (state.source === 'audio' && state.audio) {
       player.playAudio(state.audio);
       setPlaying('original');
@@ -462,13 +478,14 @@
     }
     const song = state.song;
     const notes = song.original.map((n) => ({ part: 'original', pitch: n.pitch, start: n.start, dur: n.dur, vel: Math.min(0.75, 0.2 + (n.vel || 0.7) * 0.35) }));
-    const total = Math.max(...notes.map((n) => n.start + n.dur));
+    const total = JZ.endOf(notes);
     player.muted = {};
     player.play({ bpm: song.bpm, total, notes, sound: { lead: 'piano' } }, 0);
     setPlaying('original');
   }
 
   function stop() {
+    playRequest++;
     player.stop();
     setPlaying(null);
   }
@@ -615,40 +632,18 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
-  async function renderAudio(kind) {
-    if (busy || !state.arr) return;
-    busy = true;
-    stop();
-    try {
-      await ensureAudio();
-      const arr = state.arr;
-      const setName = JZ.SOUND_SETS[player.setKey].name;
-      progress.open(kind === 'wav' ? 'WAV로 저장하는 중' : 'MP3로 저장하는 중', `${setName} 소리와 지금 이퀄라이저로 곡 전체를 만듭니다. 곡 길이에 따라 수십 초 걸릴 수 있어요.`);
-      const buf = await player.render(arr, {
-        muted: applyMutes(),
-        onStatus: (msg) => progress.set(0, msg),
-        onProgress: (p) => progress.set(kind === 'mp3' ? p * 0.75 : p * 0.95, '소리를 만드는 중…'),
+  function renderAudio(kind) {
+    const name = `${fileBase()}.${kind}`;
+    const setName = JZ.SOUND_SETS[player.setKey].name;
+    return runJob(`${kind.toUpperCase()}로 저장하는 중`, `${setName} 소리와 이퀄라이저로 곡 전체를 만듭니다.`, async (signal, update) => {
+      const blob = await JZ.renderFile(state.arr, {
+        kind, signal, setKey: player.setKey, eq: player.eq, muted: applyMutes(),
+        onStatus: msg => update(0, msg), onProgress: update,
       });
-      if (progress.cancelled) return;
-      let blob;
-      if (kind === 'wav') {
-        progress.set(0.97, '파일로 묶는 중…');
-        await new Promise((r) => setTimeout(r, 30));
-        blob = JZ.encodeWav(buf);
-      } else {
-        blob = await JZ.encodeMp3(buf, 192, (p) => progress.set(0.75 + 0.25 * p, 'MP3로 압축하는 중…'));
-      }
-      if (progress.cancelled) return;
-      const name = `${fileBase()}.${kind}`;
+      signal.throwIfAborted();
       download(blob, name);
       setStatus(`${name}로 저장했습니다 (${(blob.size / 1048576).toFixed(1)}MB).`);
-    } catch (e) {
-      console.error(e);
-      setStatus(e.message && /[가-힣]/.test(e.message) ? e.message : `${kind.toUpperCase()} 파일을 만들지 못했습니다. 다시 시도해 주세요.`, true);
-    } finally {
-      progress.close();
-      busy = false;
-    }
+    });
   }
 
   function doExport(kind) {

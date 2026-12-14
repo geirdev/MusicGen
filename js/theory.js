@@ -156,7 +156,11 @@
     return best;
   }
 
+  // 큰 MIDI 배열을 함수 인자로 펼치면 브라우저의 호출 스택 한도를 넘는다.
+  const endOf = (notes) => notes.reduce((max, n) => Math.max(max, n.start + n.dur), 0);
+
   Object.assign(JZ, {
+    endOf,
     TYPES, BASE, mod12, detectKey, usesFlats, spelling, noteName, keyName, chordSymbol,
     makeRng, nearestInSet, placeNear,
   });

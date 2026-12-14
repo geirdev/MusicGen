@@ -59,8 +59,8 @@
       }
       const pitched = arr.notes.filter((n) => n.part !== 'drums');
       const ps = pitched.map((n) => n.pitch).concat(this.original.map((n) => n.pitch));
-      this.lo = Math.min(...ps) - 2;
-      this.hi = Math.max(...ps) + 2;
+      this.lo = ps.reduce((lo, p) => Math.min(lo, p), 108) - 2;
+      this.hi = ps.reduce((hi, p) => Math.max(hi, p), 21) + 2;
       this.spacer.style.width = Math.ceil(arr.total * this.ppb + 40) + 'px';
       this.resize();
     }
