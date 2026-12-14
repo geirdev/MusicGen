@@ -73,6 +73,8 @@ body[data-view="listen"] {
 .volume { gap: 4px; }
 .volume .icon-btn { margin-left: -8px; }
 #volume { width: 114px; margin: 0; }
+#volume::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--paper) var(--level), #ffffff32 var(--level)); }
+#volume::-moz-range-track { background: linear-gradient(to right, var(--paper) var(--level), #ffffff32 var(--level)); }
 #volume::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4.5px; }
 #volume::-moz-range-thumb { width: 12px; height: 12px; }
 #original { font-size: 13px; min-height: 36px; border-radius: 20px; padding: 6px 16px; }

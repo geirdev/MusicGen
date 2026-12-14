@@ -48,7 +48,7 @@
         <button type="button" id="to-sound" role="tab" aria-controls="view-sound" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>사운드</button>
       </div>
       <div class="file-tools">
-        <button type="button" class="ghost" id="open-library"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>곡 열기</button>
+        <button type="button" class="ghost" id="open-library" aria-haspopup="dialog" title="파일 불러오기 또는 새 곡 작곡하기"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>곡 열기</button>
         <div class="menu-wrap">
           <button type="button" class="primary save-btn" id="export" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg>저장</button>
         <div class="menu" id="export-menu" role="menu" hidden>
@@ -91,7 +91,7 @@
                 <span id="now-time">0:00</span><span id="total-time">0:00</span>
               </div>
               <div class="playback">
-                <button class="icon-btn" type="button" id="repeat" title="구간 반복 설정" aria-label="구간 반복 설정"><svg class="icon" aria-hidden="true"><use href="#i-loop"/></svg></button>
+                <button class="icon-btn" type="button" id="repeat" aria-haspopup="dialog" title="구간 반복 설정" aria-label="구간 반복 설정"><svg class="icon" aria-hidden="true"><use href="#i-loop"/></svg></button>
                 <button class="icon-btn" type="button" id="back" title="10초 전으로" aria-label="10초 전으로"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
                 <button class="play" id="play" type="button" aria-label="편곡 재생">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M7 4.5v15l13-7.5z"/></svg>
@@ -128,7 +128,7 @@
         </div>
         <div class="score-tools" id="score-tools">
           <label class="toggle" id="release-tool" title="같은 손의 겹치는 잔음을 다음 연주 시점까지로 줄여 표시합니다." hidden><input type="checkbox" id="simplify" checked>잔음 정리</label>
-          <label class="toggle"><input type="checkbox" id="follow" checked>재생 따라가기</label>
+          <label class="toggle"><input type="checkbox" id="follow" checked>자동 넘김</label>
           <select id="zoom" aria-label="악보 크기">
             <option value="0.85">85%</option><option value="1" selected>100%</option>
             <option value="1.25">125%</option><option value="1.5">150%</option>
@@ -201,13 +201,13 @@
           <section id="view-settings" class="controls" role="tabpanel" aria-labelledby="to-settings">
             <div class="control">
               <label class="lbl" for="swing">스윙 <output id="swing-out"></output></label>
-              <input type="range" id="swing" min="0" max="100" value="60">
+              <input type="range" id="swing" aria-describedby="swing-hint" min="0" max="100" value="60">
               <p class="hint" id="swing-hint">8분음표 뒷박을 얼마나 늦춰 튕길지</p>
             </div>
             <div class="control">
               <label class="lbl" for="impro">즉흥 정도 <output id="impro-out"></output></label>
-              <input type="range" id="impro" min="0" max="100" value="55">
-              <p class="hint">멜로디에 꾸밈음·당김음·필인을 얼마나 넣을지</p>
+              <input type="range" id="impro" aria-describedby="impro-hint" min="0" max="100" value="55">
+              <p class="hint" id="impro-hint">멜로디에 꾸밈음·당김음·필인을 얼마나 넣을지</p>
             </div>
             <div class="control">
               <label class="lbl" for="tempo">템포 <output id="tempo-out"></output></label>
@@ -387,17 +387,17 @@
       <strong>파일 선택 또는 끌어 놓기</strong>
       <span>MIDI, WAV, MP3, M4A, .musicgen 프로젝트</span>
     </button>
-    <button type="button" class="primary" id="open-compose"><svg class="icon" aria-hidden="true"><use href="#i-add"/></svg>새 곡 작곡하기</button>
+    <button type="button" class="primary" id="open-compose" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-add"/></svg>새 곡 작곡하기</button>
   </dialog>
   <input type="file" id="file" accept=".musicgen,.mid,.midi,.wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*" hidden>
 
   <dialog id="loop-dialog" aria-labelledby="loop-title">
     <h2 id="loop-title">구간 반복</h2>
     <div class="tool-row" id="loop-tools">
-      <label class="toggle"><input type="checkbox" id="loop">구간 반복</label>
+      <label class="switch"><input type="checkbox" id="loop"><span>반복 켜기</span></label>
       <label>시작 <input type="number" id="loop-start" min="1" value="1"></label>
       <label>끝 <input type="number" id="loop-end" min="1" value="4"></label>
-      <span class="hint">편곡 마디 기준</span>
+      <span class="hint">편곡 마디 기준입니다. 악보나 재생 막대에서 위치를 옮기면 반복이 해제됩니다.</span>
     </div>
     <div class="dialog-actions">
       <button type="button" class="ghost" id="loop-all">곡 전체</button>

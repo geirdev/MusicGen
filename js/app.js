@@ -54,7 +54,7 @@
   let statusTimer;
   function setStatus(text, isError) {
     clearTimeout(statusTimer);
-    if (text) statusTimer = setTimeout(() => setStatus(''), isError ? 8000 : 4200);
+    if (text) statusTimer = setTimeout(() => setStatus(''), isError ? 6500 : 3200);
     $('status').textContent = text;
     $('status').classList.toggle('error', !!isError);
   }
@@ -368,6 +368,7 @@
 
   for (const t of document.querySelectorAll('.mode-tabs button')) {
     t.addEventListener('click', () => {
+      if (t.dataset.mode === state.mode) return;
       setModeTab(t.dataset.mode);
       setStatus(t.dataset.mode === 'piano' ? `피아노 솔로 (${currentDef().name})로 편곡했습니다.` : `밴드 편곡 (${currentDef().name})으로 돌아왔습니다.`);
     });
@@ -411,6 +412,8 @@
     if (!S) return;
     $('swing').value = Math.round((S.swing || 0) * 100);
     $('swing-hint').textContent = S.feel === 0.25 ? '16분음표 뒷박을 얼마나 늦춰 끈적하게 할지' : '8분음표 뒷박을 얼마나 늦춰 튕길지';
+    $('swing').title = $('swing-hint').textContent;
+    $('impro').title = $('impro-hint').textContent;
     if (state.song) fitTempo();
     for (const name of ['harmony', 'form']) {
       const r = document.querySelector(`input[name="${name}"][value="${S[name]}"]`);
@@ -445,8 +448,8 @@
   });
 
   function loopRange() {
-    const { meter, total } = state.arr;
-    const count = Math.ceil(total / meter);
+    const { meter, total, score } = state.arr;
+    const count = Math.ceil(score.total / meter);
     const bound = (id, min) => {
       const el = $(id);
       el.max = count;
@@ -457,7 +460,10 @@
     const end = bound('loop-end', start);
     $('repeat').setAttribute('aria-pressed', $('loop').checked);
     for (const b of document.querySelectorAll('[data-loop]')) b.setAttribute('aria-pressed', $('loop').checked);
-    return { from: (start - 1) * meter, to: Math.min(end * meter, total) };
+    return {
+      from: JZ.notation.startBeat(state.arr, start - 1),
+      to: end === count ? total : JZ.notation.startBeat(state.arr, end),
+    };
   }
   for (const b of [$('repeat'), ...document.querySelectorAll('[data-loop]')]) {
     b.onclick = () => {
@@ -657,7 +663,7 @@
     if (document.body.dataset.view === 'score') {
       if ($('view-sheet').hidden) chart?.highlight(beat);
       else sheet.highlight(beat);
-      const symbol = currentChord(beat || 0)?.symbol || '—';
+      const symbol = originalMode() ? '원곡 재생' : currentChord(beat || 0)?.symbol || '—';
       if ($('now-chord').textContent !== symbol) $('now-chord').textContent = symbol;
     }
   }
@@ -945,6 +951,7 @@
   function setVolume(value) {
     if (value) lastVolume = value;
     $('volume').value = value;
+    $('volume').style.setProperty('--level', value + '%');
     $('mute').querySelector('use').setAttribute('href', value ? '#i-volume' : '#i-mute');
     $('mute').title = value ? '음소거' : '음소거 해제';
     $('mute').setAttribute('aria-label', $('mute').title);
@@ -1007,7 +1014,6 @@
       const play = !!state.playing;
       loadDemo(d.id);
       if (play) playArr();
-      else setStatus(`${d.name} 데모를 불러왔습니다. 재생 버튼을 누르세요.`);
     });
     $('demo-list').appendChild(b);
   }
@@ -1037,7 +1043,10 @@
   buildCredits();
   setModeTab('band');
   loadDemo('twinkle');
-  JZ.createWorkspace(refreshView);
+  JZ.createWorkspace(view => {
+    if (!$('status').classList.contains('error') && !$('play').disabled) setStatus('');
+    refreshView(view);
+  });
   requestAnimationFrame(tick);
 
   window.MusicGen = { state, player };

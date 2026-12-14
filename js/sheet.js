@@ -70,7 +70,7 @@
       }
       width = viewport.clientWidth;
       const zoom = Number($('zoom').value);
-      sheet.style.minWidth = Math.round(zoom * 290) + 'px';
+      sheet.style.minWidth = Math.round(zoom * Math.min(290, width)) + 'px';
       const staffwidth = Math.max(290, Math.round(width / zoom));
       const columns = arr.piano
         ? Math.max(1, Math.min(4, Math.floor(staffwidth / ($('simplify').checked ? 246 : 315))))
@@ -125,7 +125,9 @@
         target?.classList.add('current');
         if (target && follow.checked) {
           const rect = target.getBoundingClientRect();
-          if (rect.left < viewport.getBoundingClientRect().left || rect.bottom > $('dock').getBoundingClientRect().top || rect.top < document.querySelector('.topbar').offsetHeight) {
+          const bounds = viewport.getBoundingClientRect();
+          if (rect.left < bounds.left || rect.right > bounds.right ||
+            rect.bottom > $('dock').getBoundingClientRect().top || rect.top < document.querySelector('.topbar').offsetHeight) {
             target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           }
         }

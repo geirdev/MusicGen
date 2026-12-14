@@ -5,9 +5,14 @@
   function createTimeline(format, move) {
     const range = $('seek'), wave = $('waveform');
     let levels = [], duration = 0, dragging = false, progress = 0;
+    let lastPixel = -1;
+    // 파형은 곡 또는 화면 크기가 바뀔 때만 만든다. 재생 위치가 한 픽셀 움직이면 색만 갱신한다.
     function draw() {
       const width = wave.clientWidth, height = wave.clientHeight;
-      if (!width || !height) return;
+      if (!width || !height) {
+        wave.width = 0;
+        return;
+      }
       const ratio = window.devicePixelRatio || 1;
       wave.width = width * ratio;
       wave.height = height * ratio;
@@ -22,12 +27,21 @@
         g.roundRect((i + 0.5) * width / count - 1.5, (height - h) / 2, 3, h, 1.5);
         g.fill();
       }
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = 'source-in';
-      const ink = g.createLinearGradient(0, 0, width, 0);
+      lastPixel = -1;
+      paint();
+    }
+    function paint() {
+      const pixel = Math.round(wave.width * progress);
+      if (!wave.width || pixel === lastPixel) return;
+      lastPixel = pixel;
+      const g = wave.getContext('2d');
+      const ink = g.createLinearGradient(0, 0, wave.width, 0);
       ink.addColorStop(progress, '#f9c56d');
       ink.addColorStop(progress, '#8993ac');
       g.fillStyle = ink;
-      g.fillRect(0, 0, width, height);
+      g.fillRect(0, 0, wave.width, wave.height);
     }
     function display(seconds) {
       const next = Math.min(1, Math.max(0, seconds / (duration || 1)));
@@ -39,7 +53,7 @@
       if (next !== progress) {
         progress = next;
         range.style.setProperty('--progress', (next * 100) + '%');
-        draw();
+        paint();
       }
     }
     function set(total, notes, audio) {
@@ -47,6 +61,7 @@
       dragging = false;
       range.max = total;
       $('total-time').textContent = format(total);
+      range.setAttribute('aria-valuetext', $('now-time').textContent + ' / ' + format(total));
       const bins = new Float32Array(360);
       if (audio) {
         const samples = audio.getChannelData(0);
@@ -71,7 +86,7 @@
     }
     range.oninput = () => { dragging = true; display(+range.value); };
     range.onchange = () => { dragging = false; move(+range.value); };
-    range.onpointercancel = () => { dragging = false; };
+    range.onpointercancel = range.onblur = () => { dragging = false; };
     new ResizeObserver(draw).observe(wave);
     return { set, update(seconds) {
       if (dragging) return;
