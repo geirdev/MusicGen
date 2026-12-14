@@ -12,11 +12,13 @@ Save a `.musicgen` project to keep working later. Export MIDI, WAV, MP3 or a two
 
 This opens `http://localhost:8765` in your browser. Press `Ctrl+C` in the terminal to stop it.
 
-Running the app requires only Python 3 and a modern browser. Tone.js, the MIDI parser and the abcjs notation renderer are bundled in `vendor/`. Instrument samples, fonts, the audio-to-MIDI model and the MP3 encoder use the network. If a sample set can't be loaded, a similar synth sound plays instead.
+Running the app requires only Python 3 and a modern browser. The default piano trio, Tone.js, the MIDI parser and the abcjs notation renderer are bundled in `vendor/`. You can play the opening arrangement and export a stereo WAV without an internet connection. Additional instrument sets, guitars, electric instruments, web fonts, audio transcription and the MP3 encoder use the network.
 
 ## Workspaces
 
-Start in **감상** and press play to hear the current song. Choose **작곡** in the top bar to write a new song. To import a file, choose **곡 열기** or drop a MIDI file, recording or `.musicgen` project anywhere on the page. Try one of the MIDI files in `samples/`.
+Start in **감상** and press play for a swing arrangement of *Fly Me to the Moon*. Under **올드 팝 & 재즈 스탠더드** you can also choose *Autumn Leaves*, *Moon River* or *Can't Help Falling in Love*. Each demo is an instrumental adaptation with an editable melody and chord chart. **원곡 듣기** plays its basic piano sketch.
+
+Choose **작곡** in the top bar to write a new song. To import a file, choose **곡 열기** or drop a MIDI file, recording or `.musicgen` project anywhere on the page. The `samples/` directory contains MIDI files for testing imports.
 
 | Tab | What you can do |
 | --- | --- |
@@ -28,7 +30,7 @@ Start in **감상** and press play to hear the current song. Choose **작곡** i
 | 곡 편집 | Lock chords, rewrite sections, set the melody track and correct the recording's beat grid |
 | 사운드 | Mix parts, change instruments and adjust the equalizer |
 
-[Listening screen](docs/listening.jpg) · [Piano score](docs/sheet.jpg) · [Composer](docs/composer.jpg)
+[Listening screen](docs/listening.jpg) · [Piano score](docs/sheet.jpg) · [Composer](docs/composer.jpg) · [Instrument sets](docs/sets.jpg)
 
 Changing tabs keeps playback running in the bottom player. Click its song title to return to **감상**. The main tabs work with Left, Right, Home, End and browser history. On narrow screens **편곡 → 스타일** opens the style picker separately from the settings. Use **저장** in any tab to save or export.
 
@@ -124,16 +126,19 @@ Analysis starts in 4/4. Open **곡 편집 → 원곡 정보 → 오디오 박자
 
 ## Instrument sets
 
+Choose **사운드 → 악기 소리 → 스튜디오 · C5 그랜드** to hear the recorded trio. The piano switches between six stereo recordings per sampled key according to touch and plays the resonance of the strings on release. Repeated double bass plucks alternate between two takes. Each drum hit cycles through three takes at the selected intensity. Playback and audio export use the same selection order.
+
 | Set | What it uses |
 | --- | --- |
-| Studio (스튜디오, default) | Salamander Grand Piano + Musyng Kite for Rhodes, clavinet, nylon guitar and basses + real VCSL cymbals, hi-hats and snare |
+| 스튜디오 · C5 그랜드 (default) | Salamander Yamaha C5 grand, Meatbass double bass and Virtuosity Drums from local files. Musyng Kite supplies guitars, electric piano, clavinet and electric bass online. |
+| 기존 스튜디오 | Previous set with single-layer Salamander piano, Musyng Kite backing instruments and VCSL percussion |
 | MusyngKite 정밀 | A separate Musyng Kite sample for each semitone in the supported instrument ranges. Larger download. |
 | MusyngKite | All instruments from the Musyng Kite General MIDI soundfont + VCSL drums |
 | FluidR3 | All instruments from FluidR3 GM + VCSL drums |
 | FatBoy | All instruments from FatBoy + VCSL drums |
-| Light (가벼운 소리) | Salamander piano and synthesized backing instruments for a smaller download |
+| Light (가벼운 소리) | Salamander piano, a small selection of VCSL percussion and synthesized backing instruments |
 
-The kick drum, brushes and lo-fi vinyl noise are always synthesized. Samples are loaded per instrument the first time a style needs them.
+The bundled trio uses about 16 MB on disk. The browser loads just the recordings needed for the current music and reuses them across plays and exports. If a sample is unavailable, the player falls back to an available sound and retries the missing file on the next play. Brushes, sub bass and vinyl noise are synthesized, as is the kick outside the default set.
 
 ## Equalizer
 
@@ -180,9 +185,13 @@ The same settings and variation number always produce the same arrangement.
 
 ## Credits and licenses
 
+See the [studio sample notes](vendor/studio/README.md) for source revisions, processing details and rebuild instructions. The instrument licenses in this table cover the sampled sounds. The demo songs are separate compositions.
+
 | What | License |
 | --- | --- |
 | Salamander Grand Piano V3 (Alexander Holm) | CC BY 3.0 |
+| [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass) (Karoryfer Samples) | CC0 1.0 |
+| [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) (Versilian Studios, Karoryfer Samples and Austin McMahon) | CC0 1.0 |
 | FluidR3 GM soundfont (Frank Wen), via [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) | CC BY 3.0 |
 | Musyng Kite soundfont, via midi-js-soundfonts | CC BY-SA 3.0 |
 | FatBoy soundfont, via midi-js-soundfonts | CC BY-SA 3.0 |
@@ -195,7 +204,7 @@ The sound credits are also available under **사운드 → 악기 소리 → 사
 
 ## Tests
 
-With Node.js 22, run `node --test tests/*.test.cjs`. The suite has no npm dependencies. It checks 1,296 demo and composer combinations across the arrangers, a 160,000-note input, timing, editing, project validation and exports.
+With Node.js 22, run `node --test tests/*.test.cjs`. The suite has no npm dependencies. It checks 1,296 demo and composer combinations across the arrangers, a 160,000-note input, timing, editing, project validation, exports and coverage of all 310 studio samples.
 
 For the optional browser test, start `python3 serve.py 8765` and run the following in a second terminal. This example installs Playwright and the browsers in a temporary directory.
 
@@ -209,7 +218,7 @@ node tests/browser.cjs
 MUSICGEN_BROWSER=webkit node tests/browser.cjs
 ```
 
-Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, composition and its saved settings, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. Live samples, audio transcription and MP3 encoding require separate online checks.
+Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, composition and its saved settings, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. They also verify local trio playback, reuse of decoded samples and stereo WAV output across rendering intervals. Online instruments, audio transcription and MP3 encoding require separate online checks.
 
 ## Files
 
@@ -237,6 +246,7 @@ js/project.js      Versioned project storage and validation
 js/demos.js        Demo songs
 js/eq.js           Equalizer controls, response curve and spectrum
 js/mixer.js        Per-part controls and solo/mute selection
+js/studio.js       Sample selection, per-note playback and release resonances
 js/player.js       Instrument sets, playback and offline audio graph
 js/jobs.js         Isolated audio render jobs and cancellation
 js/encode.js       MIDI, WAV and MP3 writers
@@ -248,5 +258,7 @@ js/app.js          UI wiring
 serve.py, run.sh   Local server
 samples/           Test MIDI files
 tests/             Node and optional browser tests
+tools/prepare_studio.py  Optional script to rebuild the studio samples
 vendor/            Bundled Tone.js, MIDI and abcjs distributions and licenses
+vendor/studio/     Grand piano, upright bass and jazz drum samples and credits
 ```
