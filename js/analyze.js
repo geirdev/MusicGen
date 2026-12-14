@@ -114,7 +114,7 @@
     return notes.map((n) => {
       const start = snap(n.start);
       const end = Math.max(snap(n.start + n.dur), start + 0.25);
-      return { ...n, start, dur: end - start };
+      return { ...n, start, dur: end - start, timingOffset: n.start - start };
     });
   }
 
@@ -426,7 +426,8 @@
   // (62 BPM 발라드를 스윙으로: 박을 두 배로 쪼개 124 BPM 스윙 위에 원래 속도로 노래한다)
   function rescale(song, factor) {
     if (!factor || factor === 1) return song;
-    const sc = (n) => ({ ...n, start: n.start * factor, dur: n.dur * factor });
+    const sc = (n) => ({ ...n, start: n.start * factor, dur: n.dur * factor,
+      ...(n.timingOffset ? { timingOffset: n.timingOffset * factor } : {}) });
     const bars = Math.max(1, Math.ceil(song.bars * factor - 1e-6));
     const chords = song.chords.map(sc);
     // 홀수 마디를 절반으로 줄일 때 남은 반 마디는 직전 화음을 유지한다.

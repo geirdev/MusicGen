@@ -715,24 +715,24 @@
       return notes;
     };
     const headLevel = form === 'solo' ? o.impro * 0.7 : o.impro;
-    let melLine = liftLow(A.varyMelody(song.melody, headStart, shift, chordAt, song.key, headLevel, range, rng, G.orn));
+    let melLine = liftLow(A.varyMelody(song.melody, headStart, shift, chordAt, song.key, headLevel, range, rng, G.orn, o));
     let rh = harmonize(melLine, chordAt, G.voice.head, meter, rng);
     if (form === 'solo') {
       const outMel = song.melody.filter((n) => n.start >= outOffset - EPS).map((n) => ({ ...n, start: n.start - outOffset }));
       const up = G.voice.vary.up && hi0 + shift + 12 <= 100 ? G.voice.vary.up : 0;
       const vRange = { ...range, lo: range.lo + up, hi: Math.min(102, range.hi + up) };
-      const varMel = liftLow(A.varyMelody(outMel, varStart, shift + up, chordAt, song.key, easy ? 0 : Math.min(1, o.impro + 0.2), vRange, rng, G.orn));
+      const varMel = liftLow(A.varyMelody(outMel, varStart, shift + up, chordAt, song.key, easy ? 0 : Math.min(1, o.impro + 0.2), vRange, rng, G.orn, o));
       melLine = melLine.concat(varMel);
       rh = rh.concat(harmonize(varMel, chordAt, G.voice.vary, meter, rng));
     }
-    if (!easy && G.trills) {
-      const trilled = addTrills(rh.filter((n) => !n.h), chordAt, rng, 0.15 + 0.3 * o.impro);
+    if (!easy && o.preserve !== 1 && G.trills) {
+      const trilled = addTrills(rh.filter((n) => !n.h), chordAt, rng, (0.15 + 0.3 * o.impro) * (1 - (o.preserve || 0)));
       rh = trilled.concat(rh.filter((n) => n.h));
       melLine = trilled;
     }
     const playEnd = cursor;
-    if (!easy && G.fills) {
-      for (const n of gapFills(G.fills, rh, chordAt, rng, 0.25 + 0.5 * o.impro, headStart, playEnd, range)) rh.push(n);
+    if (!easy && o.preserve !== 1 && G.fills) {
+      for (const n of gapFills(G.fills, rh, chordAt, rng, (0.25 + 0.5 * o.impro) * (1 - (o.preserve || 0)), headStart, playEnd, range)) rh.push(n);
     }
     const introSegs = timeline.filter((c) => c.kind === 'intro').map((c) => ({ ch: c, t0: c.start, len: c.dur }));
     if (G.rhIntro) rh.push(...introRH(G.rhIntro, introSegs, rng));
@@ -786,7 +786,7 @@
       const bell = chordTonesIn(lastChord, top + 7, Math.min(100, top + 19), false).pop();
       if (bell) rh.push({ part: 'melody', pitch: bell, start: finalHit + 1.5, dur: 0, vel: 0.38, tri: true });
     }
-    const raw = rh.concat(lh);
+    const raw = rh.concat(A.thinComp(lh, meter, finalHit, o));
     for (const n of raw) if (!n.dur || n.start + n.dur > total - 0.2) n.dur = Math.max(0.3, total - n.start - 0.3);
     sections.push({ name: '엔딩', kind: 'ending', start: Math.floor(finalHit / meter) * meter, bars: 1 });
 
@@ -801,7 +801,7 @@
     const r = 0.5 + clamp(swing, 0, 1) * 0.25;
     const unit = G.feel || 0.5;
     const ratio = unit === 0.5 ? 0.5 + (r - 0.5) * clamp((280 - bpm) / 160, 0.35, 1) : r;
-    A.applyFeel(all, ratio, rng, unit);
+    A.applyFeel(all, ratio, rng, unit, o);
     const chords = timeline.map((c) => ({ start: c.start, dur: c.dur, root: c.root, type: c.type, symbol: chordSymbol(c, names), added: !!c.added }));
     total = ritard(all, chords, Math.max(0, finalHit - meter), total);
     chords[chords.length - 1].dur = total - chords[chords.length - 1].start;

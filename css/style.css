@@ -666,3 +666,8 @@ button:disabled { cursor: default; opacity: 0.5; }
   width: 2px;
   background: var(--paper);
 }
+
+.fine-tune { background: var(--sleeve-deep); padding: 10px 12px; border-radius: 4px; }
+.fine-tune summary { font-size: 14px; cursor: pointer; }
+.fine-tune label { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.fine-tune select { margin: 12px 0; }

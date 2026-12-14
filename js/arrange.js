@@ -374,11 +374,16 @@
 
   // ---------- 테마 변주 ----------
 
-  function varyMelody(mel, offset, shift, chordAt, key, level, range, rng, orn) {
+  function varyMelody(mel, offset, shift, chordAt, key, level, range, rng, orn, opts = {}) {
+    const keep = opts.preserve || 0, rhythm = opts.rhythm || 0;
+    level *= 1 - keep;
+    orn = { ...orn, antic: orn.antic * (1 - rhythm), delay: orn.delay * (1 - rhythm),
+      staccato: orn.staccato * (1 - rhythm) };
     const fold = (p) => (p > 108 ? p - 12 * Math.ceil((p - 108) / 12) : p);
     const src = mel.map((n) => ({
       pitch: fold(n.pitch + shift),
       start: n.start + offset,
+      timingOffset: n.timingOffset || 0,
       dur: n.dur,
       vel: clamp(0.5 + n.vel * 0.4, 0.5, 0.9),
     }));
@@ -958,17 +963,38 @@
     return base + y * cell;
   }
 
-  function applyFeel(notes, ratio, rng, unit) {
+  // 동시 화음을 통째로 줄이며 각 마디 첫 반주와 엔딩은 보존한다.
+  function thinComp(notes, meter, finalHit, opts) {
+    const density = opts.density ?? 1;
+    if (density >= 1) return notes;
+    const rng = makeRng(opts.seed * 71 + 7);
+    const keep = new Set(), bars = new Set(), seen = new Set();
+    const attacks = notes.filter(n => n.part === 'comp').map(n => n.start).sort((a, b) => a - b);
+    for (const t of attacks) {
+      if (seen.has(t)) continue;
+      const bar = Math.floor(t / meter);
+      if (!bars.has(bar) || t >= finalHit - EPS || rng.chance(density)) keep.add(t);
+      seen.add(t);
+      bars.add(bar);
+    }
+    return notes.filter(n => n.part !== 'comp' || keep.has(n.start));
+  }
+
+  function applyFeel(notes, ratio, rng, unit, opts = {}) {
+    const human = opts.humanize ?? 1;
     for (const n of notes) {
+      const keep = n.part === 'melody' ? opts.rhythm || 0 : 0;
       if (!n.tri) {
-        const s = swingTime(n.start, ratio, unit);
-        const e = swingTime(n.start + n.dur, ratio, unit);
+        const amount = 0.5 + (ratio - 0.5) * (1 - keep);
+        const s = swingTime(n.start, amount, unit);
+        const e = swingTime(n.start + n.dur, amount, unit);
         n.start = s;
         n.dur = Math.max(0.05, e - s);
       }
       const lag = n.part === 'melody' ? 0.012 : n.part === 'bass' ? -0.004 : 0;
-      n.start = Math.max(0, n.start + lag + rng.gauss(n.part === 'drums' ? 0.004 : 0.007));
-      n.vel = clamp(n.vel + rng.gauss(0.03), 0.08, 1);
+      const jitter = lag + rng.gauss(n.part === 'drums' ? 0.004 : 0.007);
+      n.start = Math.max(0, n.start + jitter * human * (1 - keep) + keep * (n.timingOffset || 0));
+      n.vel = clamp(n.vel + human * rng.gauss(0.03), 0.08, 1);
     }
     return notes;
   }
@@ -1050,12 +1076,12 @@
     const melody = [];
     const append = (notes) => { for (const n of notes) melody.push(n); };
     const headLevel = o.form === 'solo' ? o.impro * 0.7 : o.impro;
-    append(varyMelody(song.melody, headStart, shift, chordAt, song.key, headLevel, range, rng, S.orn));
+    append(varyMelody(song.melody, headStart, shift, chordAt, song.key, headLevel, range, rng, S.orn, o));
     if (o.form === 'solo') {
       const motifs = motifsFrom(song.melody.map((n) => ({ ...n, pitch: n.pitch + shift })));
       append(improvise(soloStart, soloStart + soloBars * meter, chordAt, range, clamp(o.impro, 0.2, 1), motifs, rng, S.solo));
       const outMel = song.melody.filter((n) => n.start >= outOffset - EPS).map((n) => ({ ...n, start: n.start - outOffset }));
-      append(varyMelody(outMel, outStart, shift, chordAt, song.key, Math.min(1, o.impro * 0.9), range, rng, S.orn));
+      append(varyMelody(outMel, outStart, shift, chordAt, song.key, Math.min(1, o.impro * 0.9), range, rng, S.orn, o));
     }
 
     // 엔딩: 마지막 멜로디 음에 모두 같이 떨어진다
@@ -1098,7 +1124,7 @@
     // 8분 스윙은 템포가 빠를수록 얕아진다
     const r = 0.5 + clamp(o.swing, 0, 1) * 0.25;
     const ratio = S.feel === 0.5 ? 0.5 + (r - 0.5) * clamp((280 - bpm) / 160, 0.35, 1) : r;
-    const notes = applyFeel([...melody, ...comp, ...bass, ...drums], ratio, rng, S.feel).sort((a, b) => a.start - b.start);
+    const notes = applyFeel([...melody, ...thinComp(comp, meter, finalHit, o), ...bass, ...drums], ratio, rng, S.feel, o).sort((a, b) => a.start - b.start);
     // 지속음과 연주 타이밍 보정까지 반영한 하나의 끝점을 화면·재생·저장이 공유한다.
     for (const n of notes) total = Math.max(total, n.start + n.dur);
     lastChord.dur = total - lastChord.start;
@@ -1127,7 +1153,7 @@
   const ARR = {
     jazzify, introChords, makeChordAt, melodyIn, clash, fam, fitType,
     chordTonesAbs, inScale, scaleStep, nearestChordTone, chooseNext, line,
-    varyMelody, motifsFrom, improvise, voicingsFor, chooseVoicing, swingTime, applyFeel,
+    varyMelody, motifsFrom, improvise, voicingsFor, chooseVoicing, swingTime, applyFeel, thinComp,
   };
 
   Object.assign(JZ, { arrange, jazzify, ARRANGE_DEFAULTS: DEFAULTS, GM, ARR });

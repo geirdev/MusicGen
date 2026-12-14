@@ -80,6 +80,14 @@
         <select id="melody-track"></select>
         <p class="hint" id="melody-hint"></p>
       </div>
+      <details class="control fine-tune" id="beat-tools" hidden>
+        <summary>오디오 박자 보정</summary>
+        <label>원래 BPM <input id="audio-bpm" type="number" min="30" max="300"></label>
+        <label>첫 강박 (ms) <input id="audio-offset" type="number" min="-2000" max="600000"></label>
+        <select id="audio-meter" aria-label="오디오 박자"><option value="4">4/4</option><option value="3">3/4</option></select>
+        <button type="button" class="ghost small" id="analyze-again">원본 다시 분석</button>
+        <p class="hint">원래 녹음에서 다시 시작합니다. 편집 메뉴에서 실행 취소할 수 있습니다.</p>
+      </details>
       <div class="control">
         <label class="lbl" for="swing">스윙 <output id="swing-out"></output></label>
         <input type="range" id="swing" min="0" max="100" value="60">
@@ -94,6 +102,18 @@
         <label class="lbl" for="tempo">템포 <output id="tempo-out"></output></label>
         <input type="range" id="tempo" min="50" max="270" value="120">
       </div>
+      <details class="control fine-tune" id="expression">
+        <summary>원곡 보존과 연주 표현</summary>
+        <label class="lbl" for="preserve">선율 보존 <output id="preserve-out"></output></label>
+        <input type="range" id="preserve" min="0" max="100" value="0">
+        <label class="lbl" for="rhythm">선율 타이밍 보존 <output id="rhythm-out"></output></label>
+        <input type="range" id="rhythm" min="0" max="100" value="0">
+        <label class="lbl" for="humanize">연주 미세 변화 <output id="humanize-out"></output></label>
+        <input type="range" id="humanize" min="0" max="100" value="100">
+        <label class="lbl" for="density">반주 밀도 <output id="density-out"></output></label>
+        <input type="range" id="density" min="0" max="100" value="100">
+        <p class="hint">선율 보존을 높이면 꾸밈음이 줄고, 타이밍 보존을 높이면 원곡의 음 시작 시점에 가까워집니다.</p>
+      </details>
       <fieldset class="control seg" id="harmony">
         <legend>화성</legend>
         <label><input type="radio" name="harmony" value="basic">7화음</label>

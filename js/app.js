@@ -155,6 +155,7 @@
     $('loop-start').value = 1;
     $('loop-end').value = 4;
     state.source = source;
+    showBeatTools();
     state.audio = audio;
     state.audioFile = null;
     state.seed = 1;
@@ -322,12 +323,32 @@
   $('melody-track').addEventListener('change', (e) => {
     const v = e.target.value;
     stop();
-    const song = JZ.analyze(state.input, { melodyTrack: v === 'auto' ? undefined : Number(v) });
+    const song = JZ.analyze(JZ.retimeAudio(state.input, state.song.grid), { melodyTrack: v === 'auto' ? undefined : Number(v) });
     if (!state.song.edited) song.overrides = state.song.overrides;
     song.selectedTrack = v;
+    song.grid = state.song.grid;
     editor.change(song);
     setStatus(`멜로디를 ${v === 'auto' ? '자동 선택' : trackLabel(Number(v))}(으)로 바꿨습니다.`);
   });
+
+  function showBeatTools() {
+    $('beat-tools').hidden = state.source !== 'audio';
+    if (state.source !== 'audio') return;
+    const grid = state.song.grid;
+    $('audio-bpm').value = grid?.bpm ?? state.input.bpm;
+    $('audio-offset').value = grid?.offset ?? Math.round((state.input.origin || 0) * 1000);
+    $('audio-meter').value = state.song.meter;
+  }
+  $('analyze-again').onclick = () => {
+    const grid = { bpm: +$('audio-bpm').value, offset: +$('audio-offset').value, meter: +$('audio-meter').value };
+    const selectedTrack = $('melody-track').value;
+    try {
+      const song = JZ.analyze(JZ.retimeAudio(state.input, grid), {
+        melodyTrack: selectedTrack === 'auto' ? undefined : +selectedTrack,
+      });
+      editor.change({ ...song, selectedTrack, grid });
+    } catch (e) { setStatus(e.message, true); }
+  };
 
   // ---------- 편곡 방식과 스타일 ----------
 
@@ -425,7 +446,10 @@
   // ---------- 편곡 ----------
 
   const editor = JZ.createEditor(() => state.song, song => {
+    const changedTempo = state.song.bpm !== song.bpm;
     state.song = song;
+    showBeatTools();
+    if (changedTempo) { fitTempo(); syncOutputs(); readOpts(); }
     buildTrackPicker();
     regenerate();
     setStatus('수정한 곡을 편곡에 반영했습니다.');
@@ -685,6 +709,9 @@
       for (const id of ['harmony', 'form', 'bass']) {
         for (const r of $(id).querySelectorAll('input')) r.checked = r.value === data.opts[id];
       }
+      for (const [key, value] of Object.entries(expression)) {
+        $(key).value = (data.opts[key] ?? value) * 100;
+      }
       $('difficulty').value = data.opts.difficulty || 'advanced';
       $('hand-span').value = data.opts.handSpan || 0;
       $('pedal').checked = !!data.opts.pedal;
@@ -740,7 +767,7 @@
         input: state.input ? { ...state.input, audio: undefined } : null,
         song: state.source === 'composed' || state.song.edited ? state.song : undefined,
         composeOpts: state.source === 'composed' ? state.composeOpts : null,
-        overrides: state.song.overrides, track: $('melody-track').value,
+        grid: state.song.grid, overrides: state.song.overrides, track: $('melody-track').value,
         setKey: player.setKey, eq: player.eq, mix: mixer.value,
         loop: { on: $('loop').checked, from: +$('loop-start').value, to: +$('loop-end').value },
         outline: $('show-original').checked,
@@ -799,13 +826,17 @@
 
   // ---------- 설정 ----------
 
+  const expression = { preserve: 0, rhythm: 0, humanize: 1, density: 1 };
+
   function syncOutputs() {
+    for (const key of Object.keys(expression)) $(key + '-out').textContent = $(key).value + '%';
     $('swing-out').textContent = `${$('swing').value}%`;
     $('impro-out').textContent = `${$('impro').value}%`;
     $('tempo-out').textContent = `${$('tempo').value} BPM`;
   }
 
   function readOpts() {
+    for (const key of Object.keys(expression)) state.opts[key] = $(key).value / 100;
     state.opts.difficulty = $('difficulty').value;
     state.opts.handSpan = Number($('hand-span').value);
     state.opts.pedal = $('pedal').checked;
@@ -818,7 +849,7 @@
     }
   }
 
-  for (const id of ['swing', 'impro', 'tempo']) {
+  for (const id of ['swing', 'impro', 'tempo', ...Object.keys(expression)]) {
     $(id).addEventListener('input', () => {
       syncOutputs();
       readOpts();

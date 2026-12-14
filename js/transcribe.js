@@ -118,7 +118,7 @@
     const count = (k) => notes.filter((n) => n.track === k).length;
     return {
       name: file.name.replace(/\.[^.]+$/, ''),
-      bpm,
+      bpm, period, origin: phase - lead * period,
       timeSigs: [{ beat: 0, num: 4, den: 4 }],
       notes,
       tracks: [
@@ -132,5 +132,22 @@
 
   const AUDIO_EXT = /\.(wav|mp3|m4a|aac|ogg|oga|flac|webm)$/i;
 
-  Object.assign(JZ, { transcribeAudio, AUDIO_EXT });
+  // 원본 추정 시각에서 다시 계산해 여러 번 조절해도 오차가 누적되지 않게 한다.
+  function retimeAudio(input, grid) {
+    if (!grid) return input;
+    const { bpm, offset, meter } = grid;
+    if (!Number.isFinite(bpm) || bpm < 30 || bpm > 300 || !Number.isFinite(offset)
+      || offset < -2000 || offset > 600000 || ![3, 4].includes(meter)) throw new Error('박자 보정 값을 확인해 주세요.');
+    const period = input.period || 60 / input.bpm;
+    const notes = input.notes.map(n => ({
+      ...n, start: (n.start * period + (input.origin || 0) - offset / 1000) * bpm / 60,
+      dur: n.dur * period * bpm / 60,
+    }));
+    const first = notes.reduce((t, n) => Math.min(t, n.start), 0);
+    const pad = Math.ceil((-first - 0.05) / meter) * meter;
+    for (const n of notes) n.start = Math.max(0, n.start + pad);
+    return { ...input, bpm, notes, timeSigs: [{ beat: 0, num: meter, den: 4 }] };
+  }
+
+  Object.assign(JZ, { transcribeAudio, retimeAudio, AUDIO_EXT });
 })(typeof window !== 'undefined' ? window : globalThis);

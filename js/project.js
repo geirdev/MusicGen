@@ -83,8 +83,10 @@
       validateNotes(input.notes, 1e8);
       check(Array.isArray(input.tracks) && (track === 'auto' || integer(Number(track), 0, input.tracks.length - 1)));
       for (const s of input.timeSigs || []) check(between(s.beat, 0, 1e8) && s.num > 0 && s.den > 0);
-      if (!data.song?.edited) data.song = JZ.analyze(input, { melodyTrack: track === 'auto' ? undefined : Number(track) });
-      else check(data.song.name === input.name && data.song.bpm === Math.round(input.bpm));
+      const sourceInput = source === 'audio' ? JZ.retimeAudio(input, data.grid) : input;
+      if (!data.song?.edited) data.song = JZ.analyze(sourceInput, { melodyTrack: track === 'auto' ? undefined : Number(track) });
+      else check(data.song.name === input.name && data.song.bpm === Math.round(sourceInput.bpm));
+      if (source === 'audio') data.song.grid = data.grid;
       data.song.overrides = data.overrides;
     }
     validateSong(data.song);
