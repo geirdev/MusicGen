@@ -10,6 +10,21 @@
   // ---------- 컴핑 패턴 ----------
   // hits: [위치, 길이, 다음코드 당겨치기?]  arp: 분산화음  top3: 위 세 음만
   const COMP = {
+    poprock: {
+      vel: 0.52,
+      full4: [
+        { w: 3, hits: [[0, 1.4], [1.5, 0.4], [2, 1.3], [3.5, 0.4, 1]] },
+        { w: 2, hits: [[0, 0.8], [1, 0.4], [1.5, 0.8], [2.5, 0.4], [3, 0.8]] },
+      ],
+      half4: [{ w: 1, hits: [[0, 1.3], [1.5, 0.4]] }],
+      full3: [{ w: 1, hits: [[0, 0.9], [1, 0.4], [1.5, 0.4], [2, 0.9]] }],
+    },
+    reggae: {
+      top3: true, vel: 0.56,
+      full4: [{ w: 1, hits: [[0.5, 0.17], [1.5, 0.17], [2.5, 0.17], [3.5, 0.17]] }],
+      half4: [{ w: 1, hits: [[0.5, 0.17], [1.5, 0.17]] }],
+      full3: [{ w: 1, hits: [[0.5, 0.17], [1.5, 0.17], [2.5, 0.17]] }],
+    },
     swing: {
       dens: true,
       full4: [
@@ -108,6 +123,22 @@
   // ---------- 베이스 패턴 ----------
   // R 근음, O 옥타브 위, 5 5도, 3 3도, 7 7도, A 다음 근음으로 반음 접근, S 다음 근음으로 음계 접근, X 데드노트
   const BASS = {
+    poprock: {
+      full4: [
+        { w: 3, notes: [[0, 'R', 0.8], [1, 'R', 0.4], [1.5, '5', 0.4], [2, 'R', 0.8], [3, '5', 0.4], [3.5, 'A', 0.4]] },
+        { w: 2, notes: [[0, 'R', 1.3], [1.5, 'O', 0.4], [2, 'R', 0.9], [3, 'S', 0.9]] },
+      ],
+      half4: [{ w: 1, notes: [[0, 'R', 0.8], [1, '5', 0.4], [1.5, 'R', 0.4]] }],
+      full3: [{ w: 1, notes: [[0, 'R', 1.3], [1.5, '5', 0.4], [2, 'S', 0.8]] }],
+    },
+    reggae: {
+      full4: [
+        { w: 3, notes: [[0, 'R', 1.3], [1.5, '5', 0.4], [2.5, 'R', 0.4], [3, '3', 0.75]] },
+        { w: 2, notes: [[0.5, 'R', 0.4], [1, 'R', 0.9], [2.5, '5', 0.4], [3, 'A', 0.4]] },
+      ],
+      half4: [{ w: 1, notes: [[0, 'R', 0.9], [1.5, '5', 0.4]] }],
+      full3: [{ w: 1, notes: [[0, 'R', 1.3], [1.5, '5', 0.4], [2, '3', 0.7]] }],
+    },
     ballad: {
       full4: [
         { w: 2, notes: [[0, 'R', 1.9], [2, '5', 1.9]] },
@@ -156,6 +187,19 @@
   // ---------- 드럼 패턴 ----------
   // 마디별 변형: { 악기: [[위치, 세기, (길이)]] }
   const DRUMS = {
+    poprock: {
+      fill: 'snare16',
+      bars4: [
+        { kick: [[0, 0.82], [1.5, 0.52], [2, 0.74]], snare: [[1, 0.87], [3, 0.92]], hat: E8(0.54, 0.32) },
+        { kick: [[0, 0.85], [0.5, 0.46], [2, 0.74], [2.5, 0.6]], snare: [[1, 0.87], [3, 0.92]], hat: E8(0.5, 0.32), ohat: [[3.5, 0.46]] },
+      ],
+      bars3: [{ kick: [[0, 0.82], [1.5, 0.5]], snare: [[2, 0.84]], hat: E8(0.5, 0.32, 3) }],
+    },
+    reggae: {
+      fill: 'soft', crash: 0.52,
+      bars4: [{ kick: [[2, 0.83]], rim: [[2, 0.84]], hat: E8(0.24, 0.48) }],
+      bars3: [{ kick: [[1, 0.78]], rim: [[1, 0.77]], hat: E8(0.24, 0.48, 3) }],
+    },
     ballad: {
       fill: 'none',
       crash: 0.45,
@@ -308,6 +352,24 @@
       orn: { ...JAZZ_ORN, antic: 0.45, antUnit: 0.25, enclose: 0.05, approach: 0.15, blue: 0.5, fill: 0.35, fillUnit: 0.25, turn: 0.04, respond: 0.35, staccato: 0.35, penta: true },
       solo: { weights: { run16: 2, eighths: 2, syncop: 2, quarter: 1, triplet: 0.2 }, penta: true, staccato: 0.4 },
       sound: { lead: 'rhodes', comp: 'clav', bass: 'electric' },
+    },
+    poprock: {
+      palette: { sleeve: '#163B47', deep: '#0C2731', accent: '#FFB77C', bass: '#9DE6DF' },
+      name: '팝 록', blurb: '곧은 8분, 힘찬 백비트', tempo: [98, 154], swing: 0, feel: 0.5, harmony: 'basic', form: 'head',
+      intro: 'vamp', comp: 'poprock', bass: 'poprock', drums: 'poprock',
+      orn: { ...JAZZ_ORN, antic: 0.18, delay: 0, enclose: 0, approach: 0.06, turn: 0, fill: 0.18, blue: 0.1 },
+      solo: { penta: true, weights: { eighths: 4, quarter: 2, arp: 1.5 } },
+      sound: { lead: 'piano', comp: 'steel', bass: 'electric' },
+    },
+    reggae: {
+      halfTime: true,
+      palette: { sleeve: '#204438', deep: '#102C25', accent: '#F6CD67', bass: '#FF9676' },
+      name: '레게', blurb: '엇박 기타, 원 드롭 리듬', tempo: [68, 96], swing: 0.08, feel: 0.5, harmony: 'tension', form: 'head',
+      intro: 'vamp', comp: 'reggae', bass: 'reggae', drums: 'reggae',
+      color: { maj: [['add9', '69'], [0.7, 0.3]], min: [['m7', 'm9'], [0.8, 0.2]] },
+      orn: { ...JAZZ_ORN, antic: 0.33, delay: 0.12, enclose: 0, approach: 0.08, turn: 0.05, fill: 0.18, blue: 0 },
+      solo: { penta: true, rest: 1.4, weights: { eighths: 2, quarter: 2, syncop: 2.5 } },
+      sound: { lead: 'rhodes', comp: 'clean', bass: 'electric' },
     },
   };
 

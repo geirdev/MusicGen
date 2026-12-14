@@ -16,6 +16,7 @@
 
   const SOUND_SETS = {
     studio: { name: '스튜디오', blurb: '살라만더 그랜드 + MusyngKite + 실제 심벌', gm: 'MusyngKite', piano: 'salamander', drums: 'vcsl', size: '처음 약 8MB' },
+    detail: { name: 'MusyngKite 정밀', blurb: '피아노·기타·베이스 등 반음마다 개별 샘플', gm: 'MusyngKite', dense: true, piano: 'gm', drums: 'vcsl', size: '대용량' },
     musyng: { name: 'MusyngKite', blurb: '풍성하고 선명한 GM 음색', gm: 'MusyngKite', piano: 'gm', drums: 'vcsl', size: '처음 약 7MB' },
     fluid: { name: 'FluidR3', blurb: '맑고 가벼운 GM 음색', gm: 'FluidR3_GM', piano: 'gm', drums: 'vcsl', size: '처음 약 7MB' },
     fatboy: { name: 'FatBoy', blurb: '따뜻하고 빈티지한 GM 음색', gm: 'FatBoy', piano: 'gm', drums: 'vcsl', size: '처음 약 7MB' },
@@ -34,9 +35,9 @@
   ];
 
   // 스타일이 요구하는 소리 → GM 악기 이름과 샘플을 받을 음역 (3반음마다 한 개)
-  const GM_NAMES = { piano: 'acoustic_grand_piano', rhodes: 'electric_piano_1', clav: 'clavinet', nylon: 'acoustic_guitar_nylon', upright: 'acoustic_bass', electric: 'electric_bass_finger' };
-  const GM_RANGE = { piano: [33, 96], rhodes: [36, 93], clav: [36, 84], nylon: [40, 79], upright: [28, 55], electric: [28, 55] };
-  const SOUND_LABEL = { piano: '피아노', rhodes: '로즈', clav: '클라비넷', nylon: '나일론 기타', upright: '업라이트 베이스', electric: '일렉 베이스' };
+  const GM_NAMES = { piano: 'acoustic_grand_piano', rhodes: 'electric_piano_1', clav: 'clavinet', nylon: 'acoustic_guitar_nylon', steel: 'acoustic_guitar_steel', clean: 'electric_guitar_clean', upright: 'acoustic_bass', electric: 'electric_bass_finger' };
+  const GM_RANGE = { piano: [33, 96], rhodes: [36, 93], clav: [36, 84], nylon: [40, 79], steel: [40, 79], clean: [40, 79], upright: [28, 55], electric: [28, 55] };
+  const SOUND_LABEL = { piano: '피아노', rhodes: '로즈', clav: '클라비넷', nylon: '나일론 기타', steel: '스틸 기타', clean: '일렉 기타', upright: '업라이트 베이스', electric: '일렉 베이스' };
   const VCSL_KIT = {
     ride: 'Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_stick_mp1.wav',
     crash: 'Idiophones/Struck Idiophones/Suspended Cymbal 2/susCymb2_hit_stick_mf1.wav',
@@ -49,9 +50,13 @@
 
   const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
-  function gmUrls([lo, hi]) {
+  function gmKey(set, snd) {
+    return (set.dense ? 'dense:' : '') + set.gm + '/' + GM_NAMES[snd];
+  }
+
+  function gmUrls([lo, hi], step) {
     const urls = {};
-    for (let m = lo; m <= hi; m += 3) {
+    for (let m = lo; m <= hi; m += step) {
       const n = FLAT[m % 12] + (Math.floor(m / 12) - 1);
       urls[n] = n + '.mp3';
     }
@@ -69,6 +74,8 @@
     electric_piano_1: { lead: [8, 0.25], comp: [4, 0.22] },
     clavinet: { lead: [2, 0.08], comp: [2, 0.08] },
     acoustic_guitar_nylon: { lead: [-3, 0.22], comp: [-7, 0.22] },
+    acoustic_guitar_steel: { comp: [-7, 0.16] },
+    electric_guitar_clean: { comp: [-5, 0.12] },
     acoustic_bass: { bass: [6, 0.05] },
     electric_bass_finger: { bass: [0, 0.03] },
   };
@@ -233,14 +240,14 @@
     // 소리 이름 → 지금 쓸 수 있는 소스 (샘플이 없으면 합성음)
     g.srcFor = (snd, set) => {
       if (snd === 'piano' || snd === 'original') {
-        const k = set.piano === 'gm' && set.gm ? `${set.gm}/${GM_NAMES.piano}` : 'salamander';
+        const k = set.piano === 'gm' && set.gm ? gmKey(set, 'piano') : 'salamander';
         if (player.bankMaps[k]) return k;
         return player.bankMaps.salamander ? 'salamander' : 'synth-piano';
       }
       if (snd === 'sub') return 'synth-sub';
-      const gmKey = set.gm && GM_NAMES[snd] ? `${set.gm}/${GM_NAMES[snd]}` : null;
-      if (gmKey && player.bankMaps[gmKey]) return gmKey;
-      const fallback = { rhodes: 'fm-rhodes', clav: 'synth-clav', upright: 'synth-upright', electric: 'synth-electric' }[snd];
+      const bank = set.gm && GM_NAMES[snd] ? gmKey(set, snd) : null;
+      if (bank && player.bankMaps[bank]) return bank;
+      const fallback = { steel: 'synth-clav', clean: 'synth-clav', rhodes: 'fm-rhodes', clav: 'synth-clav', upright: 'synth-upright', electric: 'synth-electric' }[snd];
       return fallback || (player.bankMaps.salamander ? 'salamander' : 'synth-piano');
     };
 
@@ -404,10 +411,10 @@
             .catch(() => null);
           return this._banks[key].then(map => { if (!map) delete this._banks[key]; return map; });
         } else {
-          const [set, name] = key.split('/');
+          const [set, name] = key.replace(/^dense:/, '').split('/');
           const snd = Object.keys(GM_NAMES).find((k) => GM_NAMES[k] === name);
           baseUrl = `${GM_BASE}${set}/${name}-mp3/`;
-          urls = gmUrls(GM_RANGE[snd]);
+          urls = gmUrls(GM_RANGE[snd], key.startsWith('dense:') ? 1 : 3);
         }
         this._banks[key] = withTimeout(new Promise((resolve, reject) => {
           const b = new Tone.ToneAudioBuffers({ urls, baseUrl, onload: () => resolve(b), onerror: reject });
@@ -443,8 +450,8 @@
       const add = (snd) => {
         if (!snd) return;
         if (snd === 'piano') {
-          if (set.piano === 'gm' && set.gm) out.push([`${set.gm}/${GM_NAMES.piano}`, SOUND_LABEL.piano]);
-        } else if (set.gm && GM_NAMES[snd]) out.push([`${set.gm}/${GM_NAMES[snd]}`, SOUND_LABEL[snd]]);
+          if (set.piano === 'gm' && set.gm) out.push([gmKey(set, 'piano'), SOUND_LABEL.piano]);
+        } else if (set.gm && GM_NAMES[snd]) out.push([gmKey(set, snd), SOUND_LABEL[snd]]);
       };
       if (parts.has('melody')) add(sound.lead);
       if (arr.piano) add('piano');
@@ -695,7 +702,7 @@
   }
 
   // 편곡 → MIDI 파일 (Uint8Array). 악기 번호는 스타일의 소리에 맞춘 GM 프로그램
-  const GM_PROGRAM = { piano: 0, rhodes: 4, clav: 7, nylon: 24, upright: 32, electric: 33, sub: 38 };
+  const GM_PROGRAM = { piano: 0, rhodes: 4, clav: 7, nylon: 24, steel: 25, clean: 27, upright: 32, electric: 33, sub: 38 };
 
   // @tonejs/midi 2.x는 문자열의 각 문자를 한 바이트로 기록한다.
   const midiText = (name) => Array.from(new TextEncoder().encode(name), b => String.fromCharCode(b)).join('');
