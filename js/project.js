@@ -37,6 +37,13 @@
       end += c.dur;
     }
     check(end === length);
+    const sections = JZ.sectionsOf(song);
+    let start = 0;
+    for (const s of sections) {
+      check(s.start === start && integer(s.bars, 1, song.bars) && typeof s.name === 'string');
+      start += s.bars * song.meter;
+    }
+    check(start === length);
     for (const [key, group] of Object.entries(song.overrides || {})) {
       check(String(Number(key)) === key && integer(+key, 0, song.bars - 1) && [1, 2].includes(group.length));
       for (const c of group) check(integer(c.root, 0, 11) && has(JZ.TYPES, c.type));
@@ -76,7 +83,8 @@
       validateNotes(input.notes, 1e8);
       check(Array.isArray(input.tracks) && (track === 'auto' || integer(Number(track), 0, input.tracks.length - 1)));
       for (const s of input.timeSigs || []) check(between(s.beat, 0, 1e8) && s.num > 0 && s.den > 0);
-      data.song = JZ.analyze(input, { melodyTrack: track === 'auto' ? undefined : Number(track) });
+      if (!data.song?.edited) data.song = JZ.analyze(input, { melodyTrack: track === 'auto' ? undefined : Number(track) });
+      else check(data.song.name === input.name && data.song.bpm === Math.round(input.bpm));
       data.song.overrides = data.overrides;
     }
     validateSong(data.song);

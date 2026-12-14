@@ -101,12 +101,72 @@
       }));
       dialog.showModal();
     }
+    const mood = $('phrase-mood');
+    for (const [key, def] of Object.entries(JZ.COMPOSE_MOODS)) mood.add(new Option(def.name, key));
+    const seed = () => Math.floor(Math.random() * 1e9);
+    const range = () => {
+      const bars = getSong().bars;
+      const first = Math.min(bars, Math.max(1, Math.floor(+$('phrase-from').value || 1)));
+      const last = Math.min(bars, Math.max(first, Math.floor(+$('phrase-to').value || first)));
+      $('phrase-from').value = first;
+      $('phrase-to').value = last;
+      return [first - 1, last];
+    };
+    $('rewrite').onclick = () => change(JZ.recomposeRange(getSong(), ...range(), mood.value, seed()));
+    $('transpose').onclick = () => change(JZ.transposeRange(getSong(), ...range(), +$('semitones').value));
+    $('extend').onclick = () => attempt(() => JZ.extendSong(getSong(), mood.value, seed()));
+    function attempt(fn) {
+      try { change(fn()); }
+      catch (e) { $('edit-error').textContent = e.message; }
+    }
+    function drawSections(song) {
+      $('edit-error').textContent = '';
+      $('phrase-from').max = $('phrase-to').max = song.bars;
+      range();
+      const sections = JZ.sectionsOf(song);
+      const list = $('sections');
+      list.replaceChildren();
+      sections.forEach((s, i) => {
+        const row = document.createElement('div');
+        const b = s.start / song.meter + 1;
+        const select = document.createElement('button');
+        select.type = 'button';
+        select.textContent = s.name + ' · ' + b + '–' + (b + s.bars - 1) + '마디';
+        select.onclick = () => {
+          $('phrase-from').value = b;
+          $('phrase-to').value = b + s.bars - 1;
+          $('phrase-from').focus();
+        };
+        row.append(select);
+        const actions = [
+          ['←', '앞으로', i === 0, a => a.splice(i - 1, 2, i, i - 1)],
+          ['→', '뒤로', i === sections.length - 1, a => a.splice(i, 2, i + 1, i)],
+          ['복제', '복제', false, a => a.splice(i, 0, i)],
+          ['삭제', '삭제', sections.length === 1, a => a.splice(i, 1)],
+        ];
+        for (const [label, action, disabled, mutate] of actions) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = label;
+          btn.setAttribute('aria-label', (i + 1) + '번 구간 ' + action);
+          btn.disabled = disabled;
+          btn.onclick = () => {
+            const order = sections.map((_, j) => j);
+            mutate(order);
+            attempt(() => JZ.orderSections(song, order));
+          };
+          row.append(btn);
+        }
+        list.append(row);
+      });
+    }
     function draw() {
       $('undo').disabled = !past.length;
       $('redo').disabled = !future.length;
       const song = getSong();
       if (!song || !$('edit-panel').open) return;
       const names = JZ.spelling(song.key);
+      drawSections(song);
       const grid = $('source-bars');
       grid.replaceChildren();
       for (let i = 0; i < song.bars; i++) {
@@ -145,7 +205,16 @@
     };
     $('clear-chord').onclick = () => { dialog.close(); change(editBar(getSong(), index, null)); };
     $('cancel-chord').onclick = () => dialog.close();
-    return { change, reset() { past.length = future.length = 0; draw(); } };
+    return {
+      change,
+      reset() {
+        past.length = future.length = 0;
+        mood.value = getSong().composed?.mood || 'bright';
+        $('phrase-from').value = 1;
+        $('phrase-to').value = Math.min(4, getSong().bars);
+        draw();
+      },
+    };
   }
 
   Object.assign(JZ, { applyOverrides, editBar, sourceBar, createEditor });

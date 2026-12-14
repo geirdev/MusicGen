@@ -632,6 +632,37 @@
     return `${rng.pick(adjs)} ${rng.pick(nouns)}`;
   }
 
+  // 기존 코드 진행과 직전 음을 바탕으로 선택한 원곡 구간의 선율만 다시 생성한다.
+  function writePhrase(song, first, last, mood, seed) {
+    const { meter, key } = song;
+    const rng = makeRng(seed), char = CHAR[mood];
+    const chords = JZ.applyOverrides(song, song.chords).map(c => c.locked
+      ? { ...c, q: JZ.TYPES[c.type].family } : c);
+    const chordAt = JZ.ARR.makeChordAt(chords);
+    const ctx = {
+      key, meter, char, chordAt, lo: 59, hi: 83,
+      scaleAt: t => scaleSet(key, chordAt(t)),
+      targets: c => targetSet(c, mood === 'jazzy'),
+    };
+    const motif = makeMotif(rng, char, meter);
+    let prev = song.melody.filter(n => n.start < first * meter).at(-1)?.pitch ?? 72;
+    const notes = [];
+    for (let b = first; b < last; b++) {
+      const m = (b - first) % 2 === 0 ? vary(rng, motif) : makeMotif(rng, char, meter);
+      const ns = realize(m, b * meter, Math.min(79, Math.max(64, prev + rng.pick([-2, 0, 2]))), ctx);
+      if (b === song.bars - 1) {
+        const end = ns.at(-1);
+        end.pitch = nearestIn(end.pitch, ctx.targets(chordAt(end.start)));
+        end.dur = last * meter - end.start;
+      }
+      prev = ns.at(-1).pitch;
+      notes.push(...ns);
+    }
+    shapeVelocity(notes, ctx, []);
+    return notes.map(n => ({ ...n, track: 0 }));
+  }
+
+  JZ.writePhrase = writePhrase;
   JZ.COMPOSE_MOODS = MOODS;
   JZ.compose = compose;
 })(typeof window !== 'undefined' ? window : globalThis);

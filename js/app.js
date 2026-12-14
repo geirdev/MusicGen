@@ -313,17 +313,19 @@
     sel.innerHTML = '';
     sel.appendChild(new Option('자동 (추천)', 'auto'));
     for (const t of ranking) sel.appendChild(new Option(`${trackLabel(t.id)}, ${t.count}음`, String(t.id)));
-    sel.value = 'auto';
-    $('melody-hint').textContent = `지금: ${describeMelody()}`;
+    sel.value = state.song.selectedTrack || 'auto';
+    $('melody-hint').textContent = state.song.edited
+      ? '트랙을 바꾸면 원곡부터 다시 분석합니다. 편집 메뉴에서 실행 취소할 수 있습니다.'
+      : `지금: ${describeMelody()}`;
   }
 
   $('melody-track').addEventListener('change', (e) => {
     const v = e.target.value;
     stop();
-    state.song = JZ.analyze(state.input, { melodyTrack: v === 'auto' ? undefined : Number(v) });
-    editor.reset();
-    $('melody-hint').textContent = `지금: ${describeMelody()}`;
-    regenerate();
+    const song = JZ.analyze(state.input, { melodyTrack: v === 'auto' ? undefined : Number(v) });
+    if (!state.song.edited) song.overrides = state.song.overrides;
+    song.selectedTrack = v;
+    editor.change(song);
     setStatus(`멜로디를 ${v === 'auto' ? '자동 선택' : trackLabel(Number(v))}(으)로 바꿨습니다.`);
   });
 
@@ -423,6 +425,7 @@
 
   const editor = JZ.createEditor(() => state.song, song => {
     state.song = song;
+    buildTrackPicker();
     regenerate();
     setStatus('수정한 곡을 편곡에 반영했습니다.');
   });
@@ -671,6 +674,7 @@
       useSong(data.song, data.input, data.source, data.audio);
       state.audioFile = data.audioFile;
       state.seed = data.seed;
+      state.song.selectedTrack = data.track;
       $('melody-track').value = data.track;
       for (const id of ['swing', 'impro', 'tempo']) {
         $(id).value = data.opts[id] * (id === 'tempo' ? 1 : 100);
@@ -731,7 +735,7 @@
       const snapshot = {
         source: state.source, mode: state.mode, opts: state.opts, seed: state.seed,
         input: state.input ? { ...state.input, audio: undefined } : null,
-        song: state.source === 'composed' ? state.song : undefined,
+        song: state.source === 'composed' || state.song.edited ? state.song : undefined,
         composeOpts: state.source === 'composed' ? state.composeOpts : null,
         overrides: state.song.overrides, track: $('melody-track').value,
         setKey: player.setKey, eq: player.eq, mix: mixer.value,

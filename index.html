@@ -196,13 +196,33 @@
   <section class="chart" aria-label="코드 차트">
     <h2>코드 차트 <span>마디를 누르면 거기서부터 재생합니다</span></h2>
     <details class="editor" id="edit-panel">
-      <summary>원곡 코드 편집</summary>
+      <summary>원곡 코드 · 선율 · 구성 편집</summary>
       <div class="tool-row">
         <button type="button" class="ghost small" id="undo" disabled>실행 취소</button>
         <button type="button" class="ghost small" id="redo" disabled>다시 실행</button>
         <span class="hint">아래에서 원곡 마디를 고르세요. 강조한 코드는 스타일과 변주를 바꿔도 유지됩니다.</span>
       </div>
       <div class="chart-grid" id="source-bars"></div>
+      <h3>선율과 조성</h3>
+      <div class="tool-row">
+        <label>시작 <input type="number" min="1" id="phrase-from" value="1"></label>
+        <label>끝 <input type="number" min="1" id="phrase-to" value="4"></label>
+        <select aria-label="구간 작곡 분위기" id="phrase-mood"></select>
+        <button type="button" class="primary" id="rewrite">선율 다시 작곡</button>
+        <select id="semitones" aria-label="전조할 반음 수">
+          <option value="1">+1 반음</option><option value="2">+2 반음</option>
+          <option value="3">+3 반음</option><option value="5">+5 반음</option>
+          <option value="7">+7 반음</option><option value="-1">−1 반음</option>
+          <option value="-2">−2 반음</option><option value="-3">−3 반음</option>
+          <option value="-5">−5 반음</option><option value="-7">−7 반음</option>
+        </select>
+        <button type="button" class="ghost" id="transpose">구간 전조</button>
+      </div>
+      <h3>곡 구성</h3>
+      <p class="hint">구간 이름을 누르면 위에서 해당 마디가 선택됩니다. 구간을 옮기면 고정한 코드도 함께 옮깁니다.</p>
+      <div id="sections"></div>
+      <button type="button" class="ghost" id="extend">8마디 이어 작곡</button>
+      <p class="hint" role="status" id="edit-error"></p>
     </details>
     <div id="chart"></div>
   </section>
@@ -292,6 +312,7 @@
   <script src="js/arrange.js"></script>
   <script src="js/piano.js"></script>
   <script src="js/compose.js"></script>
+  <script src="js/sections.js"></script>
   <script src="js/demos.js"></script>
   <script src="js/eq.js"></script>
   <script src="js/player.js"></script>
