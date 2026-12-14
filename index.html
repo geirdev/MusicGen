@@ -6,44 +6,50 @@
   <title>MusicGen</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/player.css">
 </head>
-<body>
-  <header class="sleeve">
-    <div class="title-block">
-      <p class="brand" id="brand">MusicGen</p>
-      <h1 id="song-title">MusicGen</h1>
-      <dl class="facts" id="facts"></dl>
-      <button type="button" class="ghost recompose" id="recompose" hidden>같은 설정으로 다시 작곡</button>
-    </div>
-    <div class="drop" id="drop" tabindex="0" role="button" aria-label="MIDI, 오디오 또는 MusicGen 프로젝트 고르기">
-      <p class="drop-main">곡이나 프로젝트를 여기에 놓으세요</p>
-      <p class="drop-sub">MIDI, WAV, MP3, M4A와 .musicgen 프로젝트를 받습니다. 눌러서 고를 수도 있어요.</p>
-      <input type="file" id="file" accept=".musicgen,.mid,.midi,.wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*" hidden>
-      <div class="drop-foot">
-        <button type="button" class="compose-btn" id="open-compose">새 곡 작곡하기</button>
-        <div class="demos">
-          <span>데모 곡</span>
-          <div id="demo-list"></div>
-        </div>
+<body data-view="listen">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-listen" viewBox="0 0 24 24"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></symbol>
+    <symbol id="i-score" viewBox="0 0 24 24"><path d="M9 18V5l12-3v13M9 9l12-3"/><ellipse cx="6" cy="18.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></symbol>
+    <symbol id="i-roll" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16m5-16v16m5-16v16"/><path stroke-width="3" d="M7 5v7M17 5v7"/></symbol>
+    <symbol id="i-arrange" viewBox="0 0 24 24"><path d="M4 6h4m5 0h7M4 12h10m5 0h1M4 18h1m5 0h10"/><circle cx="10.5" cy="6" r="2.5"/><circle cx="16.5" cy="12" r="2.5"/><circle cx="7.5" cy="18" r="2.5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16 13-13a2.1 2.1 0 0 1 3 3L7 19l-5 2zM14 6l4 4m-6 11h10"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 10v4m4.5-9v14M12 2v20m4.5-15v10M21 9v6"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v2M3 18l2-7h17l-2 7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-add" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24"><path d="m16 2 3 3-3 3M5 14V9a4 4 0 0 1 4-4h10M8 22l-3-3 3-3m11-6v5a4 4 0 0 1-4 4H5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 1-6.5 5M5 2l5 1-2 4"/><text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="9" font-weight="700">10</text></symbol>
+    <symbol id="i-forward" viewBox="0 0 24 24"><path d="M14 3a9 9 0 1 0 6.5 5M19 2l-5 1 2 4"/><text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="9" font-weight="700">10</text></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.1M12 12h.1M16 16h.1"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="logo" href="#listen" aria-label="MusicGen 감상 홈">
+        <svg viewBox="0 0 36 32" aria-hidden="true"><path d="M3 13v6M9 8v16M15 3v26M21 11v10M27 6v20M33 13v6"/></svg>
+        MusicGen
+      </a>
+      <div class="navigation" role="tablist" aria-label="작업 화면" id="navigation">
+        <button type="button" id="to-listen" role="tab" aria-controls="view-listen" aria-selected="true" tabindex="0"><svg class="icon" aria-hidden="true"><use href="#i-listen"/></svg>감상</button>
+        <button type="button" id="to-score" role="tab" aria-controls="view-score" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-score"/></svg>악보</button>
+        <button type="button" id="to-roll" role="tab" aria-controls="view-roll" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-roll"/></svg>피아노롤</button>
+        <button type="button" id="to-arrange" role="tab" aria-controls="view-arrange" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-arrange"/></svg>편곡</button>
+        <button type="button" id="to-edit" role="tab" aria-controls="view-edit" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>곡 편집</button>
+        <button type="button" id="to-sound" role="tab" aria-controls="view-sound" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>사운드</button>
       </div>
-    </div>
-  </header>
-
-  <div class="transport">
-    <button class="play" id="play" type="button" aria-label="편곡 재생">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M7 4.5v15l13-7.5z"/></svg>
-    </button>
-    <div class="now-playing">
-      <span class="now-chord" id="now-chord">—</span>
-      <span class="now-time" id="now-time">0:00 / 0:00</span>
-    </div>
-    <div class="transport-actions">
-      <button type="button" class="ghost" id="original">원곡 듣기</button>
-      <button type="button" class="ghost" id="reroll">새 변주 만들기</button>
-      <div class="menu-wrap">
-        <button type="button" class="ghost save-btn" id="export" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu">저장</button>
+      <div class="file-tools">
+        <button type="button" class="ghost" id="open-library"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>곡 열기</button>
+        <div class="menu-wrap">
+          <button type="button" class="primary save-btn" id="export" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg>저장</button>
         <div class="menu" id="export-menu" role="menu" hidden>
           <button type="button" role="menuitem" data-export="project"><b>프로젝트 저장</b><span id="project-hint">.musicgen, 곡과 편집 설정</span></button>
           <button type="button" role="menuitem" data-export="midi"><b>편곡을 MIDI로</b><span>.mid, 악기별 트랙</span></button>
@@ -52,121 +58,73 @@
           <button type="button" role="menuitem" data-export="mp3"><b>편곡을 MP3로</b><span>192kbps 오디오</span></button>
           <button type="button" role="menuitem" data-export="source" id="export-source" hidden><b id="export-source-label">원곡을 MIDI로</b><span id="export-source-sub">.mid</span></button>
         </div>
+        </div>
       </div>
     </div>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
-  </div>
+  </header>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <div id="drop-overlay" hidden>곡이나 프로젝트를 놓아서 열기</div>
 
-  <nav class="modes" aria-label="편곡 방식">
-    <div class="mode-tabs" role="tablist">
-      <button type="button" role="tab" id="tab-band" data-mode="band" aria-selected="true">
-        <b>밴드 편곡</b><span>멜로디, 반주, 베이스, 드럼</span>
-      </button>
-      <button type="button" role="tab" id="tab-piano" data-mode="piano" aria-selected="false">
-        <b>피아노 솔로</b><span>두 손으로 치는 완전한 피아노곡</span>
-      </button>
-    </div>
-  </nav>
+  <main>
+    <section id="view-listen" class="listening" role="tabpanel" aria-labelledby="to-listen">
+      <div class="record">
+        <div class="sleeve-art" aria-hidden="true">
+          <div class="vinyl"></div>
+          <canvas id="cover" width="900" height="900"></canvas>
+        </div>
+        <div class="track">
+          <p class="track-type"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg><span id="brand"></span></p>
+          <h1 id="song-title">MusicGen</h1>
+          <p id="track-info"></p>
+          <div id="listen-slot">
+            <div id="transport" role="group" aria-label="재생 제어">
+              <button id="dock-title" type="button" title="감상 화면으로">
+                <canvas width="100" height="100" id="dock-cover" aria-hidden="true"></canvas>
+                <span><b id="mini-title"></b><small id="mini-info"></small></span>
+              </button>
+              <div class="timeline">
+                <div class="wave">
+                  <canvas id="waveform" aria-hidden="true"></canvas>
+                  <input type="range" id="seek" min="0" step="0.01" value="0" aria-label="재생 위치">
+                </div>
+                <span id="now-time">0:00</span><span id="total-time">0:00</span>
+              </div>
+              <div class="playback">
+                <button class="icon-btn" type="button" id="repeat" title="구간 반복 설정" aria-label="구간 반복 설정"><svg class="icon" aria-hidden="true"><use href="#i-loop"/></svg></button>
+                <button class="icon-btn" type="button" id="back" title="10초 전으로" aria-label="10초 전으로"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+                <button class="play" id="play" type="button" aria-label="편곡 재생">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M7 4.5v15l13-7.5z"/></svg>
+                </button>
+                <button class="icon-btn" type="button" id="forward" title="10초 후로" aria-label="10초 후로"><svg class="icon" aria-hidden="true"><use href="#i-forward"/></svg></button>
+                <button class="icon-btn" type="button" id="stop" title="정지하고 처음으로" aria-label="정지하고 처음으로"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg></button>
+              </div>
+              <div class="listen-tools">
+                <div class="volume"><button class="icon-btn" type="button" id="mute" title="음소거" aria-label="음소거"><svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg></button><input type="range" id="volume" min="0" max="100" value="90" aria-label="감상 음량"></div>
+                <button type="button" class="ghost" id="original">원곡 듣기</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="demos">
+        <h2>데모 곡</h2>
+        <div id="demo-list"></div>
+      </div>
+    </section>
 
-  <fieldset class="styles">
-    <legend id="styles-legend">편곡 스타일</legend>
-    <div class="style-list" id="style-list"></div>
-  </fieldset>
+    <section id="view-score" class="page" role="tabpanel" aria-labelledby="to-score" hidden>
+      <div class="page-head"><h2>악보</h2><span id="now-chord"></span></div>
+      <div class="chart" id="chart"></div>
+    </section>
 
-  <main class="workspace">
-    <aside class="controls" aria-label="편곡 설정">
-      <div class="control" id="melody-pick" hidden>
-        <label class="lbl" for="melody-track">멜로디 트랙</label>
-        <select id="melody-track"></select>
-        <p class="hint" id="melody-hint"></p>
+    <section id="view-roll" class="page" role="tabpanel" aria-labelledby="to-roll" hidden>
+      <div class="page-head">
+        <h2>피아노롤</h2>
+        <button type="button" class="ghost" data-loop><svg class="icon" aria-hidden="true"><use href="#i-loop"/></svg>구간 반복</button>
       </div>
-      <details class="control fine-tune" id="beat-tools" hidden>
-        <summary>오디오 박자 보정</summary>
-        <label>원래 BPM <input id="audio-bpm" type="number" min="30" max="300"></label>
-        <label>첫 강박 (ms) <input id="audio-offset" type="number" min="-2000" max="600000"></label>
-        <select id="audio-meter" aria-label="오디오 박자"><option value="4">4/4</option><option value="3">3/4</option></select>
-        <button type="button" class="ghost small" id="analyze-again">원본 다시 분석</button>
-        <p class="hint">원래 녹음에서 다시 시작합니다. 편집 메뉴에서 실행 취소할 수 있습니다.</p>
-      </details>
-      <div class="control">
-        <label class="lbl" for="swing">스윙 <output id="swing-out"></output></label>
-        <input type="range" id="swing" min="0" max="100" value="60">
-        <p class="hint" id="swing-hint">8분음표 뒷박을 얼마나 늦춰 튕길지</p>
-      </div>
-      <div class="control">
-        <label class="lbl" for="impro">즉흥 정도 <output id="impro-out"></output></label>
-        <input type="range" id="impro" min="0" max="100" value="55">
-        <p class="hint">멜로디에 꾸밈음·당김음·필인을 얼마나 넣을지</p>
-      </div>
-      <div class="control">
-        <label class="lbl" for="tempo">템포 <output id="tempo-out"></output></label>
-        <input type="range" id="tempo" min="50" max="270" value="120">
-      </div>
-      <details class="control fine-tune" id="expression">
-        <summary>원곡 보존과 연주 표현</summary>
-        <label class="lbl" for="preserve">선율 보존 <output id="preserve-out"></output></label>
-        <input type="range" id="preserve" min="0" max="100" value="0">
-        <label class="lbl" for="rhythm">선율 타이밍 보존 <output id="rhythm-out"></output></label>
-        <input type="range" id="rhythm" min="0" max="100" value="0">
-        <label class="lbl" for="humanize">연주 미세 변화 <output id="humanize-out"></output></label>
-        <input type="range" id="humanize" min="0" max="100" value="100">
-        <label class="lbl" for="density">반주 밀도 <output id="density-out"></output></label>
-        <input type="range" id="density" min="0" max="100" value="100">
-        <p class="hint">선율 보존을 높이면 꾸밈음이 줄고, 타이밍 보존을 높이면 원곡의 음 시작 시점에 가까워집니다.</p>
-      </details>
-      <fieldset class="control seg" id="harmony">
-        <legend>화성</legend>
-        <label><input type="radio" name="harmony" value="basic">7화음</label>
-        <label><input type="radio" name="harmony" value="tension" checked>텐션</label>
-        <label><input type="radio" name="harmony" value="reharm">리하모니</label>
-      </fieldset>
-      <fieldset class="control seg" id="form">
-        <legend>구성</legend>
-        <label><input type="radio" name="form" value="head">테마만</label>
-        <label><input type="radio" name="form" value="solo" checked><span id="form-solo-label">테마 + 솔로</span></label>
-      </fieldset>
-      <fieldset class="control seg" id="bass">
-        <legend>베이스</legend>
-        <label><input type="radio" name="bass" value="auto" checked>자동</label>
-        <label><input type="radio" name="bass" value="walk">워킹</label>
-        <label><input type="radio" name="bass" value="two">투필</label>
-      </fieldset>
-      <div class="control" id="piano-practice" hidden>
-        <label for="difficulty" class="lbl">연주 난이도</label>
-        <select id="difficulty">
-          <option value="beginner">초급 · 한 손에 한 음</option>
-          <option value="intermediate">중급 · 한 손에 최대 세 음</option>
-          <option value="advanced" selected>고급 · 원래 편곡</option>
-        </select>
-        <label for="hand-span" class="lbl">한 손 간격</label>
-        <select id="hand-span">
-          <option value="0">난이도에 맞게</option>
-          <option value="9">장6도</option>
-          <option value="12">옥타브</option>
-          <option value="16">장10도</option>
-        </select>
-        <label class="toggle"><input type="checkbox" id="pedal">자동 서스테인 페달</label>
-        <p class="hint">저장 메뉴에서 양손 악보를 받을 수 있습니다.</p>
-      </div>
-      <fieldset class="control parts" id="parts">
-        <legend>들을 파트</legend>
-        <label class="part-melody"><input type="checkbox" value="melody" checked><span data-band="멜로디" data-piano="오른손">멜로디</span></label>
-        <label class="part-comp"><input type="checkbox" value="comp" checked><span data-band="컴핑" data-piano="왼손">컴핑</span></label>
-        <label class="part-bass band-only"><input type="checkbox" value="bass" checked><span>베이스</span></label>
-        <label class="part-drums band-only"><input type="checkbox" value="drums" checked><span>드럼</span></label>
-      </fieldset>
-    </aside>
-
-    <section class="roll-wrap" aria-label="피아노롤">
       <div class="roll-head">
-        <h2>편곡 보기</h2>
         <label class="toggle"><input type="checkbox" id="show-original" checked>원곡 멜로디 윤곽</label>
-      </div>
-      <div class="tool-row" id="loop-tools">
-        <label class="toggle"><input type="checkbox" id="loop">구간 반복</label>
-        <label>시작 <input type="number" id="loop-start" min="1" value="1"></label>
-        <label>끝 <input type="number" id="loop-end" min="1" value="4"></label>
-        <span class="hint">편곡 마디 기준</span>
+        <span class="hint">원하는 위치를 누르면 재생됩니다.</span>
       </div>
       <div class="roll" id="roll">
         <canvas id="roll-canvas"></canvas>
@@ -177,82 +135,238 @@
         <span class="k comp" data-band="컴핑" data-piano="왼손">컴핑</span>
         <span class="k bass band-only">베이스</span>
         <span class="k original">원곡</span>
-        <span class="k added">강조색 코드는 리하모니로 바뀐 코드</span>
       </p>
-      <details class="editor" id="mix-panel">
-        <summary>파트별 믹서</summary>
-        <div id="mixer"></div>
-        <button class="ghost small" id="mix-reset" type="button">믹서 초기화</button>
-        <p class="hint">솔로는 선택한 파트만 들려줍니다. 음량·좌우·리버브는 재생과 WAV·MP3에 적용됩니다.</p>
-      </details>
     </section>
-  </main>
 
-  <section class="sound" aria-label="소리">
-    <div class="sound-sets">
-      <h2>악기 소리</h2>
-      <p class="section-sub">모두 무료 라이선스 샘플입니다. 처음 고를 때 한 번만 받아요.</p>
-      <div class="set-list" id="set-list" role="radiogroup" aria-label="악기 소리 세트"></div>
-    </div>
-    <div class="eq-panel">
-      <div class="eq-head">
-        <h2>이퀄라이저</h2>
-        <div class="eq-tools">
-          <label class="eq-preset">프리셋
-            <select id="eq-preset"></select>
-          </label>
-          <label class="switch"><input type="checkbox" id="eq-on" checked><span>켜기</span></label>
-          <button type="button" class="ghost small" id="eq-reset">초기화</button>
+    <section id="view-arrange" class="page" role="tabpanel" aria-labelledby="to-arrange" hidden>
+      <div class="page-head">
+        <h2>편곡</h2>
+        <button type="button" class="ghost" id="reroll"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>새 변주 만들기</button>
+      </div>
+      <div class="columns">
+        <div id="view-styles" class="panel" aria-label="스타일">
+          <div class="mode-tabs" role="group" aria-label="편곡 방식">
+            <button type="button" id="tab-band" data-mode="band" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>밴드 편곡</button>
+            <button type="button" id="tab-piano" data-mode="piano" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-roll"/></svg>피아노 솔로</button>
+          </div>
+          <fieldset class="styles">
+            <legend id="styles-legend" class="sr-only">편곡 스타일</legend>
+            <div class="style-list" id="style-list"></div>
+          </fieldset>
+        </div>
+        <div class="panel">
+          <div class="subnav" role="tablist" aria-label="편곡 설정">
+            <button type="button" id="to-styles" role="tab" aria-controls="view-styles" aria-selected="false" tabindex="-1" hidden>스타일</button>
+            <button type="button" id="to-settings" role="tab" aria-controls="view-settings" aria-selected="true" tabindex="0">기본 설정</button>
+            <button type="button" id="to-feel" role="tab" aria-controls="view-feel" aria-selected="false" tabindex="-1">연주 표현</button>
+            <button type="button" id="to-practice" role="tab" aria-controls="piano-practice" aria-selected="false" tabindex="-1" hidden>난이도</button>
+          </div>
+          <section id="view-settings" class="controls" role="tabpanel" aria-labelledby="to-settings">
+            <div class="control">
+              <label class="lbl" for="swing">스윙 <output id="swing-out"></output></label>
+              <input type="range" id="swing" min="0" max="100" value="60">
+              <p class="hint" id="swing-hint">8분음표 뒷박을 얼마나 늦춰 튕길지</p>
+            </div>
+            <div class="control">
+              <label class="lbl" for="impro">즉흥 정도 <output id="impro-out"></output></label>
+              <input type="range" id="impro" min="0" max="100" value="55">
+              <p class="hint">멜로디에 꾸밈음·당김음·필인을 얼마나 넣을지</p>
+            </div>
+            <div class="control">
+              <label class="lbl" for="tempo">템포 <output id="tempo-out"></output></label>
+              <input type="range" id="tempo" min="50" max="270" value="120">
+            </div>
+            <fieldset class="control seg" id="harmony">
+              <legend>화성</legend>
+              <label><input type="radio" name="harmony" value="basic">7화음</label>
+              <label><input type="radio" name="harmony" value="tension" checked>텐션</label>
+              <label><input type="radio" name="harmony" value="reharm">리하모니</label>
+            </fieldset>
+            <fieldset class="control seg" id="form">
+              <legend>구성</legend>
+              <label><input type="radio" name="form" value="head">테마만</label>
+              <label><input type="radio" name="form" value="solo" checked><span id="form-solo-label">테마 + 솔로</span></label>
+            </fieldset>
+            <fieldset class="control seg" id="bass">
+              <legend>베이스</legend>
+              <label><input type="radio" name="bass" value="auto" checked>자동</label>
+              <label><input type="radio" name="bass" value="walk">워킹</label>
+              <label><input type="radio" name="bass" value="two">투필</label>
+            </fieldset>
+          </section>
+          <section class="control" id="piano-practice" role="tabpanel" aria-labelledby="to-practice" hidden>
+              <label for="difficulty" class="lbl">연주 난이도</label>
+              <select id="difficulty">
+                <option value="beginner">초급 · 한 손에 한 음</option>
+                <option value="intermediate">중급 · 한 손에 최대 세 음</option>
+                <option value="advanced" selected>고급 · 원래 편곡</option>
+              </select>
+              <label for="hand-span" class="lbl">한 손 간격</label>
+              <select id="hand-span">
+                <option value="0">난이도에 맞게</option>
+                <option value="9">장6도</option>
+                <option value="12">옥타브</option>
+                <option value="16">장10도</option>
+              </select>
+              <label class="toggle"><input type="checkbox" id="pedal">자동 서스테인 페달</label>
+              <p class="hint">악보 탭에서 양손 악보를 확인할 수 있습니다.</p>
+          </section>
+          <section id="view-feel" class="controls" role="tabpanel" aria-labelledby="to-feel" hidden>
+            <div id="expression" class="control">
+              <label class="lbl" for="preserve">선율 보존 <output id="preserve-out"></output></label>
+              <input type="range" id="preserve" min="0" max="100" value="0">
+              <label class="lbl" for="rhythm">선율 타이밍 보존 <output id="rhythm-out"></output></label>
+              <input type="range" id="rhythm" min="0" max="100" value="0">
+              <label class="lbl" for="humanize">연주 미세 변화 <output id="humanize-out"></output></label>
+              <input type="range" id="humanize" min="0" max="100" value="100">
+              <label class="lbl" for="density">반주 밀도 <output id="density-out"></output></label>
+              <input type="range" id="density" min="0" max="100" value="100">
+              <p class="hint">선율 보존을 높이면 꾸밈음이 줄고, 타이밍 보존을 높이면 원곡의 음 시작 시점에 가까워집니다.</p>
+            </div>
+          </section>
         </div>
       </div>
-      <canvas class="eq-canvas" id="eq-canvas" tabindex="0" aria-label="이퀄라이저. 왼쪽 오른쪽 화살표로 밴드를 고르고 위아래 화살표로 높낮이, Shift와 화살표로 주파수를 바꿉니다."></canvas>
-      <div class="eq-foot">
-        <p class="eq-readout" id="eq-readout" aria-live="polite"></p>
-        <p class="hint">손잡이를 끌어 조절하고, 휠로 폭을, 두 번 눌러 0으로 되돌립니다. 저장하는 WAV·MP3에도 그대로 들어갑니다.</p>
+    </section>
+
+    <section id="view-edit" class="page" role="tabpanel" aria-labelledby="to-edit" hidden>
+      <div class="page-head">
+        <h2>곡 편집</h2>
+        <div class="actions">
+          <button type="button" class="ghost small" id="undo" disabled>실행 취소</button>
+          <button type="button" class="ghost small" id="redo" disabled>다시 실행</button>
+        </div>
       </div>
+      <div id="edit-panel" class="panel">
+        <div class="subnav" role="tablist" aria-label="곡 편집 도구">
+          <button type="button" id="to-chords" role="tab" aria-controls="view-chords" aria-selected="true" tabindex="0">코드 편집</button>
+          <button type="button" id="to-structure" role="tab" aria-controls="view-structure" aria-selected="false" tabindex="-1">선율과 구성</button>
+          <button type="button" id="to-source" role="tab" aria-controls="view-source" aria-selected="false" tabindex="-1">원곡 정보</button>
+        </div>
+        <section id="view-chords" class="subpage" role="tabpanel" aria-labelledby="to-chords">
+          <p class="section-sub">원곡 마디를 눌러 코드를 바꾸세요. 고정한 코드는 편곡을 바꿔도 유지됩니다.</p>
+          <div class="chart-grid" id="source-bars"></div>
+        </section>
+        <section id="view-structure" class="subpage editor" role="tabpanel" aria-labelledby="to-structure" hidden>
+          <h3>선율과 조성</h3>
+          <div class="tool-row">
+            <label>시작 <input type="number" min="1" id="phrase-from" value="1"></label>
+            <label>끝 <input type="number" min="1" id="phrase-to" value="4"></label>
+            <select aria-label="구간 작곡 분위기" id="phrase-mood"></select>
+            <button type="button" class="primary" id="rewrite">선율 다시 작곡</button>
+            <select id="semitones" aria-label="전조할 반음 수">
+              <option value="1">+1 반음</option><option value="2">+2 반음</option>
+              <option value="3">+3 반음</option><option value="5">+5 반음</option>
+              <option value="7">+7 반음</option><option value="-1">−1 반음</option>
+              <option value="-2">−2 반음</option><option value="-3">−3 반음</option>
+              <option value="-5">−5 반음</option><option value="-7">−7 반음</option>
+            </select>
+            <button type="button" class="ghost" id="transpose">구간 전조</button>
+          </div>
+          <h3>곡 구성</h3>
+          <p class="hint">구간 이름을 누르면 위에서 해당 마디가 선택됩니다. 구간을 옮기면 고정한 코드도 함께 옮깁니다.</p>
+          <div id="sections"></div>
+          <button type="button" class="ghost" id="extend">8마디 이어 작곡</button>
+          <p class="hint" role="status" id="edit-error"></p>
+        </section>
+        <section id="view-source" class="subpage source" role="tabpanel" aria-labelledby="to-source" hidden>
+          <dl class="facts" id="facts"></dl>
+          <div class="control" id="melody-pick" hidden>
+            <label class="lbl" for="melody-track">멜로디 트랙</label>
+            <select id="melody-track"></select>
+            <p class="hint" id="melody-hint"></p>
+          </div>
+          <details class="control fine-tune" id="beat-tools" hidden>
+            <summary>오디오 박자 보정</summary>
+            <label>원래 BPM <input id="audio-bpm" type="number" min="30" max="300"></label>
+            <label>첫 강박 (ms) <input id="audio-offset" type="number" min="-2000" max="600000"></label>
+            <select id="audio-meter" aria-label="오디오 박자"><option value="4">4/4</option><option value="3">3/4</option></select>
+            <button type="button" class="ghost small" id="analyze-again">원본 다시 분석</button>
+            <p class="hint">원래 녹음에서 다시 시작합니다. 편집 메뉴에서 실행 취소할 수 있습니다.</p>
+          </details>
+          <button type="button" class="ghost recompose" id="recompose" hidden>같은 설정으로 다시 작곡</button>
+        </section>
+      </div>
+    </section>
+
+    <section id="view-sound" class="page" role="tabpanel" aria-labelledby="to-sound" hidden>
+      <div class="page-head"><h2>사운드</h2></div>
+      <div class="panel">
+        <div class="subnav" role="tablist" aria-label="사운드 설정">
+          <button type="button" id="to-mix" role="tab" aria-controls="view-mix" aria-selected="true" tabindex="0">파트 믹서</button>
+          <button type="button" id="to-sets" role="tab" aria-controls="view-sets" aria-selected="false" tabindex="-1">악기 소리</button>
+          <button type="button" id="to-eq" role="tab" aria-controls="view-eq" aria-selected="false" tabindex="-1">이퀄라이저</button>
+        </div>
+        <section id="view-mix" class="subpage" role="tabpanel" aria-labelledby="to-mix">
+          <fieldset class="control parts" id="parts">
+            <legend>들을 파트</legend>
+            <label class="part-melody"><input type="checkbox" value="melody" checked><span data-band="멜로디" data-piano="오른손">멜로디</span></label>
+            <label class="part-comp"><input type="checkbox" value="comp" checked><span data-band="컴핑" data-piano="왼손">컴핑</span></label>
+            <label class="part-bass band-only"><input type="checkbox" value="bass" checked><span>베이스</span></label>
+            <label class="part-drums band-only"><input type="checkbox" value="drums" checked><span>드럼</span></label>
+          </fieldset>
+          <div id="mixer"></div>
+          <button class="ghost small" id="mix-reset" type="button">믹서 초기화</button>
+          <p class="hint">솔로는 선택한 파트만 들려줍니다. 음량·좌우·리버브는 재생과 WAV·MP3에 적용됩니다.</p>
+        </section>
+        <section id="view-sets" class="subpage" role="tabpanel" aria-labelledby="to-sets" hidden>
+          <p class="section-sub">모두 무료 라이선스 샘플입니다. 처음 고를 때 한 번만 받아요.</p>
+          <div class="set-list" id="set-list" role="radiogroup" aria-label="악기 소리 세트"></div>
+          <footer class="credits">
+            <details>
+              <summary>사용한 소리와 라이선스</summary>
+              <ul id="credits"></ul>
+            </details>
+          </footer>
+        </section>
+        <section id="view-eq" class="subpage eq-panel" role="tabpanel" aria-labelledby="to-eq" hidden>
+          <div class="eq-head">
+            <h2>이퀄라이저</h2>
+            <div class="eq-tools">
+              <label class="eq-preset">프리셋
+                <select id="eq-preset"></select>
+              </label>
+              <label class="switch"><input type="checkbox" id="eq-on" checked><span>켜기</span></label>
+              <button type="button" class="ghost small" id="eq-reset">초기화</button>
+            </div>
+          </div>
+          <canvas class="eq-canvas" id="eq-canvas" tabindex="0" aria-label="이퀄라이저. 왼쪽 오른쪽 화살표로 밴드를 고르고 위아래 화살표로 높낮이, Shift와 화살표로 주파수를 바꿉니다."></canvas>
+          <div class="eq-foot">
+            <p class="eq-readout" id="eq-readout" aria-live="polite"></p>
+            <p class="hint">손잡이를 끌어 조절하고, 휠로 폭을, 두 번 눌러 0으로 되돌립니다. 저장하는 WAV·MP3에도 그대로 들어갑니다.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <div id="dock"></div>
+
+  <dialog id="library" aria-labelledby="library-title">
+    <div class="dialog-head">
+      <h2 id="library-title">곡 열기</h2>
+      <button class="icon-btn" type="button" id="library-close" title="닫기" aria-label="닫기"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
-  </section>
+    <button type="button" class="drop" id="drop">
+      <svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>
+      <strong>파일 선택 또는 끌어 놓기</strong>
+      <span>MIDI, WAV, MP3, M4A, .musicgen 프로젝트</span>
+    </button>
+    <button type="button" class="primary" id="open-compose"><svg class="icon" aria-hidden="true"><use href="#i-add"/></svg>새 곡 작곡하기</button>
+  </dialog>
+  <input type="file" id="file" accept=".musicgen,.mid,.midi,.wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*" hidden>
 
-  <section class="chart" aria-label="코드 차트">
-    <h2>코드 차트 <span>마디를 누르면 거기서부터 재생합니다</span></h2>
-    <details class="editor" id="edit-panel">
-      <summary>원곡 코드 · 선율 · 구성 편집</summary>
-      <div class="tool-row">
-        <button type="button" class="ghost small" id="undo" disabled>실행 취소</button>
-        <button type="button" class="ghost small" id="redo" disabled>다시 실행</button>
-        <span class="hint">아래에서 원곡 마디를 고르세요. 강조한 코드는 스타일과 변주를 바꿔도 유지됩니다.</span>
-      </div>
-      <div class="chart-grid" id="source-bars"></div>
-      <h3>선율과 조성</h3>
-      <div class="tool-row">
-        <label>시작 <input type="number" min="1" id="phrase-from" value="1"></label>
-        <label>끝 <input type="number" min="1" id="phrase-to" value="4"></label>
-        <select aria-label="구간 작곡 분위기" id="phrase-mood"></select>
-        <button type="button" class="primary" id="rewrite">선율 다시 작곡</button>
-        <select id="semitones" aria-label="전조할 반음 수">
-          <option value="1">+1 반음</option><option value="2">+2 반음</option>
-          <option value="3">+3 반음</option><option value="5">+5 반음</option>
-          <option value="7">+7 반음</option><option value="-1">−1 반음</option>
-          <option value="-2">−2 반음</option><option value="-3">−3 반음</option>
-          <option value="-5">−5 반음</option><option value="-7">−7 반음</option>
-        </select>
-        <button type="button" class="ghost" id="transpose">구간 전조</button>
-      </div>
-      <h3>곡 구성</h3>
-      <p class="hint">구간 이름을 누르면 위에서 해당 마디가 선택됩니다. 구간을 옮기면 고정한 코드도 함께 옮깁니다.</p>
-      <div id="sections"></div>
-      <button type="button" class="ghost" id="extend">8마디 이어 작곡</button>
-      <p class="hint" role="status" id="edit-error"></p>
-    </details>
-    <div id="chart"></div>
-  </section>
-
-  <footer class="credits">
-    <details>
-      <summary>사용한 소리와 라이선스</summary>
-      <ul id="credits"></ul>
-    </details>
-  </footer>
+  <dialog id="loop-dialog" aria-labelledby="loop-title">
+    <h2 id="loop-title">구간 반복</h2>
+    <div class="tool-row" id="loop-tools">
+      <label class="toggle"><input type="checkbox" id="loop">구간 반복</label>
+      <label>시작 <input type="number" id="loop-start" min="1" value="1"></label>
+      <label>끝 <input type="number" id="loop-end" min="1" value="4"></label>
+      <span class="hint">편곡 마디 기준</span>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="loop-all">곡 전체</button>
+      <button type="button" class="primary" id="loop-done">완료</button>
+    </div>
+  </dialog>
 
   <dialog id="chord-dialog" aria-labelledby="chord-title">
     <form id="chord-form">
@@ -345,6 +459,9 @@
   <script src="js/score.js"></script>
   <script src="js/project.js"></script>
   <script src="js/mixer.js"></script>
+  <script src="js/workspace.js"></script>
+  <script src="js/cover.js"></script>
+  <script src="js/timeline.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

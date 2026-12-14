@@ -50,7 +50,10 @@
 
   // ---------- 상태 표시와 진행 창 ----------
 
+  let statusTimer;
   function setStatus(text, isError) {
+    clearTimeout(statusTimer);
+    if (text) statusTimer = setTimeout(() => setStatus(''), isError ? 8000 : 4200);
     $('status').textContent = text;
     $('status').classList.toggle('error', !!isError);
   }
@@ -128,21 +131,10 @@
   function setTitle(name) {
     $('song-title').textContent = name;
     document.title = `${name} — MusicGen`;
-    fitTitle();
+    $('mini-title').textContent = name;
+    JZ.cover($('cover'), name);
+    $('dock-cover').getContext('2d').drawImage($('cover'), 0, 0, 100, 100);
   }
-
-  // 제목은 단어가 잘리지 않는 선에서 최대한 크게
-  function fitTitle() {
-    const el = $('song-title');
-    el.style.fontSize = '';
-    let size = parseFloat(getComputedStyle(el).fontSize);
-    while (el.scrollWidth > el.clientWidth + 1 && size > 32) {
-      size -= 4;
-      el.style.fontSize = size + 'px';
-    }
-  }
-  window.addEventListener('resize', fitTitle);
-  if (document.fonts) document.fonts.ready.then(fitTitle);
 
   // ---------- 곡 불러오기 ----------
 
@@ -177,6 +169,7 @@
 
   async function loadFile(file) {
     if (busy) return;
+    $('library').close();
     if (/\.musicgen$/i.test(file.name)) return openProject(file);
     if (JZ.AUDIO_EXT.test(file.name)) return loadAudio(file);
     if (!/\.(mid|midi)$/i.test(file.name)) {
@@ -187,7 +180,7 @@
       const midi = new Midi(await file.arrayBuffer());
       loadInput(JZ.fromMidi(midi, file.name.replace(/\.(mid|midi)$/i, '')), 'midi');
       markDemo(null);
-      const hint = $('melody-pick').hidden ? '' : " 다른 멜로디를 쓰려면 '멜로디 트랙'에서 고르세요.";
+      const hint = $('melody-pick').hidden ? '' : " '곡 편집 → 원곡 정보'에서 트랙을 바꿀 수 있습니다.";
       setStatus(`${currentDef().name} 스타일로 편곡했습니다. 멜로디는 ${describeMelody()}입니다.${hint}`);
     } catch (e) {
       console.error(e);
@@ -285,6 +278,7 @@
 
   $('open-compose').addEventListener('click', (e) => {
     e.stopPropagation();
+    $('library').close();
     $('compose-dialog').showModal();
   });
   $('c-cancel').addEventListener('click', () => $('compose-dialog').close());
@@ -358,11 +352,12 @@
   function setModeTab(mode) {
     if (mode === 'piano' && !JZ.arrangePiano) return;
     state.mode = mode;
-    $('piano-practice').hidden = $('export-score').hidden = mode !== 'piano';
+    if (mode !== 'piano' && !$('piano-practice').hidden) $('to-settings').click();
+    $('to-practice').hidden = $('export-score').hidden = mode !== 'piano';
     mixer.draw(mode);
     applyMutes();
     document.body.dataset.mode = mode;
-    for (const t of document.querySelectorAll('.mode-tabs [role="tab"]')) t.setAttribute('aria-selected', String(t.dataset.mode === mode));
+    for (const t of document.querySelectorAll('.mode-tabs button')) t.setAttribute('aria-pressed', String(t.dataset.mode === mode));
     $('styles-legend').textContent = mode === 'piano' ? '피아노 장르' : '편곡 스타일';
     $('form-solo-label').textContent = mode === 'piano' ? '테마 + 변주' : '테마 + 솔로';
     for (const el of document.querySelectorAll('[data-band]')) el.textContent = el.dataset[mode];
@@ -370,7 +365,7 @@
     applyLook();
   }
 
-  for (const t of document.querySelectorAll('.mode-tabs [role="tab"]')) {
+  for (const t of document.querySelectorAll('.mode-tabs button')) {
     t.addEventListener('click', () => {
       setModeTab(t.dataset.mode);
       setStatus(t.dataset.mode === 'piano' ? `피아노 솔로 (${currentDef().name})로 편곡했습니다.` : `밴드 편곡 (${currentDef().name})으로 돌아왔습니다.`);
@@ -388,10 +383,6 @@
     const cur = state.mode === 'piano' ? state.opts.genre : state.opts.style;
     const list = $('style-list');
     list.innerHTML = '';
-    // 타일 수에 맞춰 줄을 고르게 (7개는 한 줄, 9개는 5+4, 중간 폭에서는 3×3)
-    const n = Object.keys(defs).length;
-    list.style.setProperty('--cols', String(n <= 7 ? n : Math.ceil(n / 2)));
-    list.style.setProperty('--cols-mid', String(n % 4 === 1 ? 3 : 4));
     for (const [key, S] of Object.entries(defs)) {
       const label = document.createElement('label');
       label.innerHTML = '<input type="radio" name="style"><span class="st-name"></span>'
@@ -417,12 +408,6 @@
   function applyLook() {
     const S = currentDef();
     if (!S) return;
-    const css = document.documentElement.style;
-    css.setProperty('--sleeve', S.palette.sleeve);
-    css.setProperty('--sleeve-deep', S.palette.deep);
-    css.setProperty('--accent', S.palette.accent);
-    css.setProperty('--bass', S.palette.bass);
-    $('brand').textContent = state.mode === 'piano' ? `MusicGen 피아노 솔로 ${S.name}` : `MusicGen ${S.name} 편곡`;
     $('swing').value = Math.round((S.swing || 0) * 100);
     $('swing-hint').textContent = S.feel === 0.25 ? '16분음표 뒷박을 얼마나 늦춰 끈적하게 할지' : '8분음표 뒷박을 얼마나 늦춰 튕길지';
     if (state.song) fitTempo();
@@ -469,14 +454,29 @@
     };
     const start = bound('loop-start', 1);
     const end = bound('loop-end', start);
+    $('repeat').setAttribute('aria-pressed', $('loop').checked);
+    for (const b of document.querySelectorAll('[data-loop]')) b.setAttribute('aria-pressed', $('loop').checked);
     return { from: (start - 1) * meter, to: Math.min(end * meter, total) };
   }
-  $('loop-tools').addEventListener('change', () => {
+  for (const b of [$('repeat'), ...document.querySelectorAll('[data-loop]')]) {
+    b.onclick = () => {
+      loopRange();
+      $('loop-dialog').showModal();
+    };
+  }
+  $('loop-all').onclick = () => {
+    $('loop-start').value = 1;
+    $('loop-end').value = $('loop-end').max;
+    $('loop').checked = true;
+  };
+  $('loop-done').onclick = () => $('loop-dialog').close();
+  $('loop-dialog').onclose = () => {
     loopRange();
-    if (state.playing === 'arr') playArr(barStart(player.position()));
-  });
+    if (state.playing === 'arr') playArr(player.position());
+  };
   function seek(beat) {
     $('loop').checked = false;
+    loopRange();
     playArr(beat);
   }
 
@@ -493,9 +493,11 @@
     loopRange();
     currentChord = JZ.ARR.makeChordAt(state.arr.chords);
     roll.setData(state.arr, song);
-    chart = JZ.renderChart($('chart'), state.arr, seek);
+    chart = null;
     renderFacts();
-    updateClock(null);
+    if (paused?.mode === 'arr') paused.position = Math.min(paused.position, state.arr.total - 0.01);
+    renderTrack();
+    refreshView(document.body.dataset.view);
     if (resumeAt != null) playArr(barStart(resumeAt));
   }
 
@@ -540,44 +542,77 @@
     else if (/불러오는 중/.test($('status').textContent)) setStatus('');
     applyMutes();
     const range = $('loop').checked ? loopRange() : null;
-    player.play(arr, range ? range.from : fromBeat, range?.to);
+    const offset = range && fromBeat >= range.from && fromBeat < range.to ? fromBeat - range.from : 0;
+    player.play(arr, range ? range.from : fromBeat, range?.to, offset);
     setPlaying('arr');
   }
 
-  async function playOriginal() {
+  async function playOriginal(from = 0) {
     if (!state.song || busy) return;
     const request = ++playRequest;
     await ensureAudio();
     if (request !== playRequest) return;
     if (state.source === 'audio' && state.audio) {
-      player.playAudio(state.audio);
+      player.playAudio(state.audio, from);
       setPlaying('original');
       return;
     }
     const song = state.song;
     const notes = song.original.map((n) => ({ part: 'original', pitch: n.pitch, start: n.start, dur: n.dur, vel: Math.min(0.75, 0.2 + (n.vel || 0.7) * 0.35) }));
     const total = JZ.endOf(notes);
-    player.play({ bpm: song.bpm, total, notes, sound: { lead: 'piano' } }, 0);
+    player.play({ bpm: song.bpm, total, notes, sound: { lead: 'piano' } }, from);
     setPlaying('original');
   }
 
-  function stop() {
-    playRequest++;
-    player.stop();
-    setPlaying(null);
+  let paused = null;
+  const originalMode = () => (state.playing || paused?.mode) === 'original';
+  const secondsPerBeat = () => originalMode() ? (state.audio ? 1 : 60 / state.song.bpm) : 60 / state.arr.bpm;
+  const position = () => state.playing ? player.position() : paused?.position ?? 0;
+  let duration = 0;
+  const timeline = JZ.createTimeline(fmtTime, jumpTo);
+
+  function jumpTo(seconds) {
+    const original = originalMode();
+    const next = Math.min(Math.max(0, duration - 0.02), Math.max(0, seconds)) / secondsPerBeat();
+    if (!original) {
+      $('loop').checked = false;
+      loopRange();
+    }
+    if (state.playing) {
+      if (original) playOriginal(next);
+      else playArr(next);
+    } else {
+      paused = { mode: original ? 'original' : 'arr', position: next };
+      updateClock();
+    }
   }
 
-  function setPlaying(mode) {
+  function togglePlay() {
+    if (state.playing) {
+      const at = { mode: state.playing, position: player.position() };
+      if (at.position * secondsPerBeat() >= duration) stop();
+      else stop(at);
+    } else if (originalMode()) playOriginal(position());
+    else playArr(position());
+  }
+
+  function stop(at = null) {
+    playRequest++;
+    player.stop();
+    setPlaying(null, at);
+  }
+
+  function setPlaying(mode, at = null) {
+    const switched = originalMode() !== ((mode || at?.mode) === 'original');
     state.playing = mode;
-    $('play-icon').setAttribute('d', mode === 'arr' ? 'M6 5h4.5v14H6zM13.5 5H18v14h-4.5z' : 'M7 4.5v15l13-7.5z');
-    $('play').setAttribute('aria-label', mode === 'arr' ? '정지' : '편곡 재생');
-    $('original').setAttribute('aria-pressed', String(mode === 'original'));
-    $('original').textContent = mode === 'original' ? '원곡 멈추기' : '원곡 듣기';
-    if (!mode) {
-      roll.follow(null);
-      if (chart) chart.highlight(null);
-      updateClock(null);
-    }
+    paused = at;
+    document.body.classList.toggle('playing', !!mode);
+    $('play-icon').setAttribute('d', mode ? 'M6 5h4.5v14H6zM13.5 5H18v14h-4.5z' : 'M7 4.5v15l13-7.5z');
+    $('play').setAttribute('aria-label', mode ? '일시 정지' : originalMode() ? '원곡 재생' : '편곡 재생');
+    $('original').setAttribute('aria-pressed', originalMode());
+    $('original').textContent = originalMode() ? '편곡 듣기' : '원곡 듣기';
+    if (switched) renderTrack();
+    updateClock();
   }
 
   player.onEnd = () => setPlaying(null);
@@ -588,28 +623,41 @@
     return muted;
   }
 
-  function updateClock(beat) {
-    const arr = state.arr;
-    if (!arr) return;
-    const totalSec = (arr.total * 60) / arr.bpm;
-    const cur = beat == null ? 0 : (beat * 60) / arr.bpm;
-    const clock = `${fmtTime(Math.min(cur, totalSec))} / ${fmtTime(totalSec)}`;
-    if ($('now-time').textContent !== clock) $('now-time').textContent = clock;
-    if (beat == null) {
-      $('now-chord').textContent = arr.chords[0] ? arr.chords[0].symbol : '—';
-      return;
+  function renderTrack() {
+    const { arr, song } = state;
+    const original = originalMode();
+    const bpm = original ? song.bpm : arr.bpm;
+    const type = original ? '원곡' : (state.mode === 'piano' ? '피아노 솔로' : '밴드 편곡') + '  ·  ' + currentDef().name;
+    $('mini-info').textContent = $('brand').textContent = type;
+    $('track-info').textContent = [JZ.keyName(song.key), arr.meter + '/4', bpm + ' BPM'].join('   ·   ');
+    duration = original ? (state.audio?.duration || JZ.endOf(song.original) * 60 / bpm) : arr.total * 60 / bpm;
+    timeline.set(duration, original ? song.original : arr.notes, original && state.audio);
+  }
+
+  function refreshView(view) {
+    if (!state.arr) return;
+    if (view === 'roll') roll.resize();
+    if (view === 'score' && !chart) chart = JZ.renderChart($('chart'), state.arr, seek);
+    if (view === 'edit') editor.draw();
+    if (view === 'sound' && !$('view-eq').hidden) eqUI.resize();
+    updateClock();
+  }
+
+  function updateClock() {
+    if (!state.arr) return;
+    const at = position();
+    const beat = originalMode() || (!state.playing && !paused) ? null : Math.min(state.arr.total, at);
+    timeline.update(Math.min(duration, at * secondsPerBeat()));
+    if (document.body.dataset.view === 'roll') roll.follow(beat);
+    if (document.body.dataset.view === 'score') {
+      chart?.highlight(beat);
+      const symbol = currentChord(beat || 0)?.symbol || '—';
+      if ($('now-chord').textContent !== symbol) $('now-chord').textContent = symbol;
     }
-    const symbol = currentChord(beat)?.symbol || '—';
-    if ($('now-chord').textContent !== symbol) $('now-chord').textContent = symbol;
   }
 
   function tick() {
-    if (state.playing === 'arr') {
-      const beat = Math.min(state.arr.total, player.position());
-      roll.follow(beat);
-      if (chart) chart.highlight(beat);
-      updateClock(beat);
-    }
+    if (state.playing) updateClock();
     requestAnimationFrame(tick);
   }
 
@@ -880,8 +928,26 @@
     roll.draw();
   });
 
-  $('play').addEventListener('click', () => (state.playing === 'arr' ? stop() : playArr(0)));
-  $('original').addEventListener('click', () => (state.playing === 'original' ? stop() : playOriginal()));
+  $('play').onclick = togglePlay;
+  $('stop').onclick = () => stop();
+  $('original').onclick = () => originalMode() ? playArr() : playOriginal();
+  $('back').onclick = () => jumpTo(position() * secondsPerBeat() - 10);
+  $('forward').onclick = () => jumpTo(position() * secondsPerBeat() + 10);
+
+  // 감상 음량은 현재 브라우저의 라이브 출력에만 적용한다.
+  let lastVolume = 90;
+  function setVolume(value) {
+    if (value) lastVolume = value;
+    $('volume').value = value;
+    $('mute').querySelector('use').setAttribute('href', value ? '#i-volume' : '#i-mute');
+    $('mute').title = value ? '음소거' : '음소거 해제';
+    $('mute').setAttribute('aria-label', $('mute').title);
+    Tone.Destination.volume.value = value ? 40 * Math.log10(value / 100) : -Infinity;
+  }
+  $('volume').oninput = e => setVolume(+e.target.value);
+  $('mute').onclick = () => setVolume(+$('volume').value ? 0 : lastVolume);
+  setVolume(90);
+
   $('reroll').addEventListener('click', () => {
     if (!state.song) return;
     state.seed += 1;
@@ -892,22 +958,15 @@
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'Space' || e.target.closest('input, button, select, canvas, dialog, [role="button"]')) return;
     e.preventDefault();
-    state.playing === 'arr' ? stop() : playArr(0);
+    if (!e.repeat && !document.querySelector('dialog[open]')) togglePlay();
   });
 
   // ---------- 파일 놓기 ----------
 
-  const drop = $('drop');
-  drop.addEventListener('click', (e) => {
-    if (e.target.closest('button')) return;
-    $('file').click();
-  });
-  drop.addEventListener('keydown', (e) => {
-    if (e.target === drop && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault();
-      $('file').click();
-    }
-  });
+  $('open-library').onclick = () => $('library').showModal();
+  $('library-close').onclick = () => $('library').close();
+  $('drop').onclick = () => $('file').click();
+  const drop = $('drop-overlay');
   $('file').addEventListener('change', (e) => {
     const f = e.target.files[0];
     if (f) loadFile(f);
@@ -915,14 +974,14 @@
   });
   window.addEventListener('dragover', (e) => {
     e.preventDefault();
-    drop.classList.add('over');
+    if (e.dataTransfer.types.includes('Files')) drop.hidden = false;
   });
   window.addEventListener('dragleave', (e) => {
-    if (!e.relatedTarget) drop.classList.remove('over');
+    if (!e.relatedTarget) drop.hidden = true;
   });
   window.addEventListener('drop', (e) => {
     e.preventDefault();
-    drop.classList.remove('over');
+    drop.hidden = true;
     const f = e.dataTransfer.files[0];
     if (f) loadFile(f);
   });
@@ -931,10 +990,18 @@
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.id = d.id;
-    b.textContent = d.name;
+    const thumb = document.createElement('canvas');
+    thumb.width = thumb.height = 100;
+    thumb.setAttribute('aria-hidden', true);
+    JZ.cover(thumb, d.name);
+    const title = document.createElement('span');
+    title.textContent = d.name;
+    b.append(thumb, title);
     b.addEventListener('click', () => {
+      const play = !!state.playing;
       loadDemo(d.id);
-      setStatus(`${d.name} 데모를 불러왔습니다. 재생 버튼을 누르세요.`);
+      if (play) playArr();
+      else setStatus(`${d.name} 데모를 불러왔습니다. 재생 버튼을 누르세요.`);
     });
     $('demo-list').appendChild(b);
   }
@@ -964,6 +1031,7 @@
   buildCredits();
   setModeTab('band');
   loadDemo('twinkle');
+  JZ.createWorkspace(refreshView);
   requestAnimationFrame(tick);
 
   window.MusicGen = { state, player };

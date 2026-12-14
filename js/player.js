@@ -476,7 +476,7 @@
       return needs.filter(([k]) => !this.bankMaps[k]).map(([, label]) => label);
     }
 
-    play(arr, fromBeat = 0, loopEnd = null) {
+    play(arr, fromBeat = 0, loopEnd = null, offsetBeats = 0) {
       this.stop();
       const T = Tone.Transport;
       const ctx = this._ctx(arr);
@@ -502,12 +502,12 @@
         }, at);
       }
       if (loopEnd == null) T.schedule((time) => Tone.Draw.schedule(() => this._finished(), time), (arr.total - fromBeat) * this.spb + 1.5);
-      T.start('+0.08');
+      T.start('+0.08', offsetBeats * this.spb);
       this.playing = true;
     }
 
     // 오디오 파일로 들어온 곡의 원본 소리
-    playAudio(buffer) {
+    playAudio(buffer, offset = 0) {
       this.stop();
       this.g.applyFx(null);
       const p = new Tone.Player(buffer).connect(this.g.bus(0, 0));
@@ -515,9 +515,10 @@
         if (this._audio === p) this._finished();
       };
       this._audio = p;
-      p.start('+0.05');
+      this.audioStart = Tone.now() + 0.05;
+      p.start(this.audioStart, offset);
       this.spb = 1;
-      this.fromBeat = 0;
+      this.fromBeat = offset;
       this.playing = true;
     }
 
@@ -548,6 +549,7 @@
     }
 
     position() {
+      if (this._audio) return this.fromBeat + Math.max(0, Tone.now() - this.audioStart);
       return this.fromBeat + Math.max(0, Tone.Transport.seconds) / this.spb;
     }
 

@@ -33,7 +33,7 @@ test(engine + ' local import, edits, export and project restore', async t => {
     assert.ok(await page.evaluate(() => MusicGen.state.arr.notes.length > 0));
   }
   await page.click('[data-id=twinkle]');
-  await page.click('#edit-panel summary');
+  await page.click('#to-edit');
   await page.click('#source-bars button:first-child');
   await page.selectOption('#first-root', '6');
   await page.selectOption('#first-quality', 'm9');
@@ -46,14 +46,20 @@ test(engine + ' local import, edits, export and project restore', async t => {
   await page.click('#undo');
   assert.notEqual(await first(), 'F#m9');
   await page.click('#redo');
+  await page.click('#to-structure');
   await page.click('#extend');
+  await page.click('#to-arrange');
   await page.click('#tab-piano');
   assert.equal(await first(), 'F#m9');
+  await page.click('#to-practice');
   await page.selectOption('#difficulty', 'intermediate');
   await page.check('#pedal');
-  await page.click('#mix-panel summary');
+  await page.click('#to-sound');
   await page.fill('#mix-comp-db', '-12');
+  await page.click('#repeat');
   await page.check('#loop');
+  await page.click('#loop-done');
+  await page.click('#to-arrange');
   await page.click('#reroll');
 
   // Trigger an export inside the same event loop turn as the final slider input.
@@ -77,7 +83,9 @@ test(engine + ' local import, edits, export and project restore', async t => {
   const before = await snapshot();
   const project = await save('project');
   await page.click('#tab-band');
+  await page.click('#to-sound');
   await page.click('#mix-reset');
+  await page.click('#to-listen');
   await page.click('[data-id=ode]');
   await file.setInputFiles({ name: 'roundtrip.musicgen', mimeType: 'application/octet-stream', buffer: project });
   await page.waitForFunction(() => MusicGen.state.mode === 'piano' && !document.getElementById('progress-dialog').open);

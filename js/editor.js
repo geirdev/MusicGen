@@ -164,9 +164,10 @@
       $('undo').disabled = !past.length;
       $('redo').disabled = !future.length;
       const song = getSong();
-      if (!song || !$('edit-panel').open) return;
+      if (!song || $('view-edit').hidden) return;
+      if (!$('view-structure').hidden) drawSections(song);
+      if ($('view-chords').hidden) return;
       const names = JZ.spelling(song.key);
-      drawSections(song);
       const grid = $('source-bars');
       grid.replaceChildren();
       for (let i = 0; i < song.bars; i++) {
@@ -195,7 +196,6 @@
       onChange(from.pop());
       draw();
     }
-    $('edit-panel').ontoggle = draw;
     $('undo').onclick = () => move(past, future);
     $('redo').onclick = () => move(future, past);
     $('chord-form').onsubmit = e => {
@@ -206,7 +206,7 @@
     $('clear-chord').onclick = () => { dialog.close(); change(editBar(getSong(), index, null)); };
     $('cancel-chord').onclick = () => dialog.close();
     return {
-      change,
+      change, draw,
       reset() {
         past.length = future.length = 0;
         mood.value = getSong().composed?.mood || 'bright';
