@@ -15,7 +15,7 @@
   }
 
   // 각 시점의 시작·종료를 모아 화음을 만들고, 다른 성부의 길이가 달라도 붙임줄로 이어 준다.
-  function eventsFor(notes, part, end) {
+  function eventsFor(notes, part, end, start = 0, pageEnd = end) {
     const events = new Map();
     function event(t) {
       if (!events.has(t)) events.set(t, { starts: [], stops: [] });
@@ -25,15 +25,16 @@
       if (n.part !== part) continue;
       const from = Math.min(end - 1, Math.round(n.start * 4));
       const to = Math.min(end, Math.max(from + 1, Math.round((n.start + n.dur) * 4)));
-      const note = { pitch: n.pitch, from, to };
-      event(from).starts.push(note);
+      if (to <= start || from >= pageEnd) continue;
+      const note = { pitch: n.pitch, from: Math.max(start, from), to };
+      event(note.from).starts.push(note);
       event(to).stops.push(note);
     }
     return events;
   }
 
-  function writeStaff(events, staff, start, end, key, active) {
-    let text = '';
+  // MusicXML과 화면 악보가 동일한 음 길이, 쉼표, 붙임줄을 사용한다.
+  function* segments(events, start, end, active) {
     for (let t = start; t < end;) {
       const change = events.get(t);
       if (change) {
@@ -44,10 +45,19 @@
       while (next < end && !events.has(next)) next++;
       const [len, type, dot] = durations.find(([d]) => d <= next - t);
       const chord = active.size ? [...active.values()].sort((a, b) => a.pitch - b.pitch) : [null];
+      const tied = n => n.to > t + len && !events.get(t + len)?.starts.some(x => x.pitch === n.pitch);
+      yield { t, len, type, dot, chord, tied };
+      t += len;
+    }
+  }
+
+  function writeStaff(events, staff, start, end, key, active) {
+    let text = '';
+    for (const { t, len, type, dot, chord, tied } of segments(events, start, end, active)) {
       chord.forEach((n, i) => {
         const ties = [];
         if (n && n.from < t) ties.push('stop');
-        if (n && n.to > t + len && !events.get(t + len)?.starts.some(x => x.pitch === n.pitch)) ties.push('start');
+        if (n && tied(n)) ties.push('start');
         text += '<note>' + (i ? '<chord/>' : '') + (n ? pitchXml(n.pitch, key) : '<rest/>');
         text += '<duration>' + len + '</duration>';
         for (const k of ties) text += '<tie type="' + k + '"/>';
@@ -55,9 +65,12 @@
         if (ties.length) text += '<notations>' + ties.map(k => '<tied type="' + k + '"/>').join('') + '</notations>';
         text += '</note>';
       });
-      t += len;
     }
     return text;
+  }
+
+  function keyFifths(key) {
+    return [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5][JZ.mod12(key.tonic + (key.mode === 'minor' ? 3 : 0))];
   }
 
   function exportMusicXML(arr, muted = {}) {
@@ -67,7 +80,7 @@
     const end = Math.ceil(score.total / arr.meter) * bar;
     const hands = ['melody', 'comp'].map(part => eventsFor(muted[part] ? [] : score.notes, part, end));
     const active = [new Map(), new Map()];
-    const fifths = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5][JZ.mod12(arr.key.tonic + (arr.key.mode === 'minor' ? 3 : 0))];
+    const fifths = keyFifths(arr.key);
     let out = '<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0">';
     out += '<work><work-title>' + xml(arr.name) + '</work-title></work>';
     out += '<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">';
@@ -95,5 +108,6 @@
     }
     return out + '</part></score-partwise>';
   }
+  JZ.scoreGrid = { eventsFor, segments, keyFifths };
   JZ.exportMusicXML = exportMusicXML;
 })(typeof window !== 'undefined' ? window : globalThis);

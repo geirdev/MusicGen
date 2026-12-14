@@ -2,3 +2,4 @@ Browser distributions bundled unchanged so composition, arrangement and MIDI I/O
 
 - [Tone.js 14.8.49](https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js) with Tone.LICENSE and Tone.js.LICENSE.txt
 - [@tonejs/midi 2.0.28](https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.js) with Midi.LICENSE
+- [abcjs 6.7.3](https://www.npmjs.com/package/abcjs/v/6.7.3) browser build with abcjs_basic.LICENSE for rendering sheet music

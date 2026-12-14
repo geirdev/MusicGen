@@ -1,0 +1,34 @@
+/* 악보 */
+#view-score { padding-top: 22px; }
+#view-score .page-head { margin-bottom: 12px; }
+.score-head, .score-tools, .pager { display: flex; gap: 14px; align-items: center; }
+.score-head { justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
+.score-head .subnav { border: 0; margin-bottom: 0; }
+.score-head .subnav button { padding: 8px 2px; }
+.score-tools select { width: auto; padding: 6px 8px; }
+.pager { gap: 0; }
+#page-number { font-size: 14px; min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; }
+.score-paper {
+  padding: 24px 38px; background: #fffdf7; color: #19202e; border-radius: 10px;
+  box-shadow: 0 10px 30px #0003;
+}
+.score-paper h3 { font: 700 28px/1.2 Georgia, var(--body); text-align: center; overflow-wrap: anywhere; }
+#sheet-info { font-size: 13px; margin: 6px 0 16px; color: #555969; white-space: pre-wrap; text-align: center; }
+#sheet-scroll { overflow-x: auto; }
+#sheet { position: relative; }
+#sheet .measure { position: absolute; border-radius: 5px; }
+.measure:hover { background: #cca45024; }
+.measure:focus-visible { outline: 2px solid #ae6800; outline-offset: -1px; }
+.measure.current { background: #ffb4223b; box-shadow: inset 3px 0 #e39f34; }
+#view-sheet .hint { margin-top: 12px; text-align: center; }
+@media (max-width: 700px) {
+  .score-paper { padding: 16px 12px 10px; }
+  .score-paper h3 { font-size: 22px; }
+  #sheet-info { font-size: 12px; margin-bottom: 10px; }
+  .score-head { gap: 10px; }
+  .score-tools { width: 100%; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+  .score-tools select { font-size: 13px; padding: 6px; }
+  .score-tools .toggle { gap: 2px; }
+  .pager .icon-btn { width: 32px; }
+  #page-number { min-width: 42px; }
+}

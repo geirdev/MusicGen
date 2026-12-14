@@ -575,7 +575,7 @@
   }
 
   // 마지막 한 마디부터 점점 느려진다 (박 위치를 늘려서)
-  function ritard(notes, chords, rStart, total) {
+  function ritard(notes, chords, rStart, total, barBeats) {
     const L = Math.max(1, total - rStart);
     const warp = (t) => (t <= rStart ? t : rStart + (t - rStart) + (0.4 * (t - rStart) ** 2) / L);
     for (const n of notes) {
@@ -588,6 +588,7 @@
       c.start = warp(c.start);
       c.dur = e - c.start;
     }
+    for (let i = 0; i < barBeats.length; i++) barBeats[i] = warp(barBeats[i]);
     return Math.ceil(warp(total));
   }
 
@@ -803,7 +804,9 @@
     const ratio = unit === 0.5 ? 0.5 + (r - 0.5) * clamp((280 - bpm) / 160, 0.35, 1) : r;
     A.applyFeel(all, ratio, rng, unit, o);
     const chords = timeline.map((c) => ({ start: c.start, dur: c.dur, root: c.root, type: c.type, symbol: chordSymbol(c, names), added: !!c.added }));
-    total = ritard(all, chords, Math.max(0, finalHit - meter), total);
+    score.chords = chords.map(({ start, symbol }) => ({ start, symbol }));
+    score.barBeats = Array.from({ length: Math.ceil(total / meter) }, (_, i) => i * meter);
+    total = ritard(all, chords, Math.max(0, finalHit - meter), total, score.barBeats);
     chords[chords.length - 1].dur = total - chords[chords.length - 1].start;
     const notes = all
       .map((n) => ({ part: n.part, pitch: clamp(Math.round(n.pitch), 21, 108), start: n.start, dur: n.dur, vel: n.vel, tri: n.tri }))

@@ -34,6 +34,7 @@
   const mixer = JZ.createMixer($('mixer'), applyMutes);
   $('mix-reset').onclick = () => mixer.set(JZ.defaultMix(), state.mode);
   const roll = new JZ.Roll($('roll'), $('roll-canvas'), seek);
+  const sheet = JZ.createSheet(seek);
   let chart = null, currentChord = null;
   let busy = null;
   let playRequest = 0;
@@ -637,7 +638,11 @@
   function refreshView(view) {
     if (!state.arr) return;
     if (view === 'roll') roll.resize();
-    if (view === 'score' && !chart) chart = JZ.renderChart($('chart'), state.arr, seek);
+    if (view === 'score') {
+      $('score-tools').hidden = $('view-sheet').hidden;
+      if (!$('view-sheet').hidden) sheet.show(state.arr);
+      else if (!chart) chart = JZ.renderChart($('chart'), state.arr, seek);
+    }
     if (view === 'edit') editor.draw();
     if (view === 'sound' && !$('view-eq').hidden) eqUI.resize();
     updateClock();
@@ -650,7 +655,8 @@
     timeline.update(Math.min(duration, at * secondsPerBeat()));
     if (document.body.dataset.view === 'roll') roll.follow(beat);
     if (document.body.dataset.view === 'score') {
-      chart?.highlight(beat);
+      if ($('view-sheet').hidden) chart?.highlight(beat);
+      else sheet.highlight(beat);
       const symbol = currentChord(beat || 0)?.symbol || '—';
       if ($('now-chord').textContent !== symbol) $('now-chord').textContent = symbol;
     }

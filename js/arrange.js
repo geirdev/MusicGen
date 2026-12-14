@@ -468,6 +468,8 @@
     // 8분 스윙은 템포가 빠를수록 얕아진다
     const r = 0.5 + clamp(o.swing, 0, 1) * 0.25;
     const ratio = S.feel === 0.5 ? 0.5 + (r - 0.5) * clamp((280 - bpm) / 160, 0.35, 1) : r;
+    // 리드시트에는 스윙과 미세 타이밍을 입히기 전 선율을 기록한다.
+    const score = { total, notes: melody.map(({ part, pitch, start, dur }) => ({ part, pitch, start, dur })) };
     const notes = applyFeel([...melody, ...thinComp(comp, meter, finalHit, o), ...bass, ...drums], ratio, rng, S.feel, o).sort((a, b) => a.start - b.start);
     // 지속음과 연주 타이밍 보정까지 반영한 하나의 끝점을 화면·재생·저장이 공유한다.
     for (const n of notes) total = Math.max(total, n.start + n.dur);
@@ -476,6 +478,7 @@
     return {
       name: song.name,
       style: o.style,
+      score,
       sound: S.sound,
       fx: S.fx || null,
       bpm,
