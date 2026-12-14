@@ -254,3 +254,52 @@ test(engine + ' composing, reusing settings and reopening a composition', async 
   await page.waitForSelector('#sheet .measure');
   assert.deepEqual(errors, []);
 });
+
+test(engine + ' offline studio playback and stereo export across render boundaries', async t => {
+  const { page, errors } = await openPage(t);
+  const requests = [];
+  page.on('request', r => { if (r.url().includes('/vendor/studio/')) requests.push(r.url()); });
+  assert.equal(await page.innerText('#song-title'), 'Fly Me to the Moon');
+  assert.equal(await page.locator('#demo-list button').count(), 4);
+  await page.click('#play');
+  await page.waitForFunction(() => MusicGen.state.playing === 'arr');
+  assert.equal(await page.evaluate(() => MusicGen.player._needs(MusicGen.state.arr).length), 0);
+  assert.ok(requests.length > 0 && requests.length < 310);
+  assert.equal(requests.length, new Set(requests).size);
+  await page.click('#original');
+  await page.waitForFunction(() => MusicGen.state.playing === 'original');
+  await page.waitForFunction(() => !!MusicGen.player.g.insts['original:studio/c5']);
+  await page.click('#stop');
+
+  const count = requests.length;
+  const stats = await page.evaluate(async () => {
+    const { player, state } = MusicGen;
+    const a = state.arr;
+    const notes = a.notes.filter(n => n.start < 20);
+    const file = await JZ.renderFile({ ...a, notes, total: 20 }, {
+      kind: 'wav', signal: new AbortController().signal, setKey: player.setKey, buffers: player.bankMaps,
+      eq: player.eq, mix: player.mix, muted: {}, onProgress() {}, onStatus() {},
+    });
+    const data = new DataView(await file.arrayBuffer());
+    const rate = data.getUint32(24, true);
+    let peak = 0, sum = 0, side = 0, boundary = 0, later = 0;
+    for (let i = 44; i < data.byteLength; i += 4) {
+      const l = data.getInt16(i, true) / 32768;
+      const r = data.getInt16(i + 2, true) / 32768;
+      const t = (i - 44) / (rate * 4);
+      peak = Math.max(peak, Math.abs(l), Math.abs(r));
+      sum += l * l + r * r;
+      side += (l - r) ** 2;
+      if (Math.abs(t - 5) < 0.05) boundary += l * l + r * r;
+      if (t > 8 && t < 9) later += l * l + r * r;
+    }
+    return { rate, channels: data.getUint16(22, true), peak, stereo: side / sum, boundary, later };
+  });
+  assert.equal(stats.rate, 44100);
+  assert.equal(stats.channels, 2);
+  assert.ok(stats.peak > 0.05 && stats.peak < 0.892);
+  assert.ok(stats.stereo > 0.05, 'stereo recordings were mixed down to mono');
+  assert.ok(stats.boundary > 0.01 && stats.later > 1, 'missing music at or after the 5s boundary');
+  assert.equal(requests.length, count, 'render should reuse decoded samples');
+  assert.deepEqual(errors, []);
+});

@@ -524,37 +524,37 @@
 
   // ---------- 재생 ----------
 
-  async function ensureAudio() {
-    if (player._init) return player.init();
+  async function preparePlayback(arr) {
+    const request = ++playRequest;
     $('play').disabled = true;
-    setStatus('피아노 소리를 불러오는 중입니다…');
     try {
-      await player.init((s) => {
-        if (s === 'fallback') setStatus('피아노 샘플을 받지 못해 합성음으로 연주합니다. 인터넷 연결을 확인해 보세요.', true);
-        else if (s === 'ready') setStatus('');
-      });
+      await player.init();
+      if (request !== playRequest) return false;
+      // 불러오는 동안 세트를 바꿨다면 새 세트의 샘플까지 준비한다.
+      let key, missing;
+      do {
+        key = player.setKey;
+        missing = arr ? await player.prepare(arr, msg => {
+          if (request === playRequest) setStatus(msg);
+        }) : [];
+        if (request !== playRequest) return false;
+      } while (key !== player.setKey);
+      if (missing.length) setStatus(`${missing.join(', ')} 샘플 일부를 불러오지 못했습니다. 가능한 소리로 연주합니다.`, true);
+      else if (/불러오는 중/.test($('status').textContent)) setStatus('');
+      return true;
+    } catch (err) {
+      if (request === playRequest) setStatus('오디오를 준비하지 못했습니다. 다시 재생해 주세요.', true);
+      return false;
     } finally {
-      $('play').disabled = false;
+      if (request === playRequest) $('play').disabled = false;
     }
   }
 
   async function playArr(fromBeat = 0) {
     if (!state.arr || busy) return;
     if (regenTimer) regenerate(false);
-    const request = ++playRequest;
-    await ensureAudio();
-    if (request !== playRequest) return;
     const arr = state.arr;
-    $('play').disabled = true;
-    let missing = [];
-    try {
-      missing = await player.prepare(arr, (msg) => setStatus(msg));
-    } finally {
-      $('play').disabled = false;
-    }
-    if (request !== playRequest || state.arr !== arr) return; // 받는 사이에 편곡이 바뀌었다
-    if (missing.length) setStatus(`${[...new Set(missing)].join(', ')} 샘플을 받지 못해 비슷한 합성음으로 연주합니다.`, true);
-    else if (/불러오는 중/.test($('status').textContent)) setStatus('');
+    if (!await preparePlayback(arr) || state.arr !== arr) return;
     applyMutes();
     const range = $('loop').checked ? loopRange() : null;
     const offset = range && fromBeat >= range.from && fromBeat < range.to ? fromBeat - range.from : 0;
@@ -564,18 +564,18 @@
 
   async function playOriginal(from = 0) {
     if (!state.song || busy) return;
-    const request = ++playRequest;
-    await ensureAudio();
-    if (request !== playRequest) return;
     if (state.source === 'audio' && state.audio) {
+      if (!await preparePlayback(null)) return;
       player.playAudio(state.audio, from);
-      setPlaying('original');
-      return;
+    } else {
+      const song = state.song;
+      const notes = song.original.map(n => ({
+        part: 'original', pitch: n.pitch, start: n.start, dur: n.dur, vel: Math.min(0.85, 0.12 + n.vel * 0.75),
+      }));
+      const original = { bpm: song.bpm, total: JZ.endOf(notes), notes, sound: { lead: 'piano' } };
+      if (!await preparePlayback(original) || state.song !== song) return;
+      player.play(original, from);
     }
-    const song = state.song;
-    const notes = song.original.map((n) => ({ part: 'original', pitch: n.pitch, start: n.start, dur: n.dur, vel: Math.min(0.75, 0.2 + (n.vel || 0.7) * 0.35) }));
-    const total = JZ.endOf(notes);
-    player.play({ bpm: song.bpm, total, notes, sound: { lead: 'piano' } }, from);
     setPlaying('original');
   }
 
@@ -613,6 +613,7 @@
 
   function stop(at = null) {
     playRequest++;
+    $('play').disabled = false;
     player.stop();
     setPlaying(null, at);
   }
@@ -708,7 +709,9 @@
     if (state.playing === 'arr') {
       setStatus(`${name} 소리로 바꿨습니다.`);
       playArr(barStart(player.position()));
-    } else setStatus(`${name} 소리로 바꿨습니다. 재생하면 필요한 소리를 받아요.`);
+    } else if (state.playing === 'original' && !state.audio) {
+      playOriginal(position());
+    } else setStatus(`${name} 소리로 바꿨습니다.`);
   }
 
   // ---------- 이퀄라이저 ----------
@@ -823,6 +826,7 @@
     return runJob(`${kind.toUpperCase()}로 저장하는 중`, `${setName} 소리와 이퀄라이저로 곡 전체를 만듭니다.`, async (signal, update) => {
       const blob = await JZ.renderFile(state.arr, {
         kind, signal, setKey: player.setKey, eq: player.eq, mix: mixer.value, muted: applyMutes(),
+        buffers: player.bankMaps,
         onStatus: msg => update(0, msg), onProgress: update,
       });
       signal.throwIfAborted();
@@ -1035,6 +1039,14 @@
       const a = li.querySelector('a');
       a.textContent = c.license;
       a.href = c.url;
+      if (c.source) {
+        const source = document.createElement('a');
+        source.href = c.source;
+        source.textContent = '음원 출처';
+        source.target = '_blank';
+        source.rel = 'noopener';
+        li.append(' · ', source);
+      }
       $('credits').appendChild(li);
     }
   }

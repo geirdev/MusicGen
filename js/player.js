@@ -1,9 +1,8 @@
 // Tone.js 재생기와 오디오 렌더러.
-// - 악기 세트(스튜디오·MusyngKite·FluidR3·FatBoy·가벼운 소리)를 골라 필요한 샘플만 받는다
+// - 내장 스튜디오와 온라인 악기 세트에서 필요한 샘플만 받는다
 // - 같은 오디오 그래프를 실시간 재생과 오프라인 렌더(WAV·MP3 저장)에 함께 쓴다
 // - 마스터 이퀄라이저와 스펙트럼 분석기
-// 모든 샘플은 무료 라이선스: 살라만더 피아노(CC BY 3.0), FluidR3(CC BY 3.0),
-// MusyngKite·FatBoy(CC BY-SA 3.0), VCSL 타악기(CC0). 나머지는 합성음.
+// 내장 음원의 출처와 가공 방법은 vendor/studio/README.md에 기록한다.
 (function (root) {
   const JZ = (root.JZ = root.JZ || {});
 
@@ -14,7 +13,8 @@
   const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
   const SOUND_SETS = {
-    studio: { name: '스튜디오', blurb: '살라만더 그랜드 + MusyngKite + 실제 심벌', gm: 'MusyngKite', piano: 'salamander', drums: 'vcsl', size: '처음 약 8MB' },
+    studio: { name: '스튜디오 · C5 그랜드', blurb: '6단계 터치의 Yamaha C5, 더블베이스와 재즈 드럼', gm: 'MusyngKite', piano: 'c5', drums: 'kit', size: '트리오 내장' },
+    classic: { name: '기존 스튜디오', blurb: '살라만더 그랜드 + MusyngKite + 실제 심벌', gm: 'MusyngKite', piano: 'salamander', drums: 'vcsl', size: '처음 약 8MB' },
     detail: { name: 'MusyngKite 정밀', blurb: '피아노·기타·베이스 등 반음마다 개별 샘플', gm: 'MusyngKite', dense: true, piano: 'gm', drums: 'vcsl', size: '대용량' },
     musyng: { name: 'MusyngKite', blurb: '풍성하고 선명한 GM 음색', gm: 'MusyngKite', piano: 'gm', drums: 'vcsl', size: '처음 약 7MB' },
     fluid: { name: 'FluidR3', blurb: '맑고 가벼운 GM 음색', gm: 'FluidR3_GM', piano: 'gm', drums: 'vcsl', size: '처음 약 7MB' },
@@ -23,7 +23,9 @@
   };
 
   const CREDITS = [
-    { what: 'Salamander Grand Piano V3', who: 'Alexander Holm', license: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
+    { what: 'Salamander Grand Piano V3', who: 'Alexander Holm · MusicGen용 음정·길이·레벨 조정, MP3 변환', license: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/', source: 'https://archive.org/details/SalamanderGrandPianoV3' },
+    { what: 'Meatbass 더블베이스', who: 'Karoryfer Samples', license: 'CC0 1.0', url: 'https://github.com/sfzinstruments/karoryfer.meatbass' },
+    { what: 'Virtuosity Drums', who: 'Versilian Studios · Karoryfer Samples · Austin McMahon', license: 'CC0 1.0', url: 'https://github.com/sfzinstruments/virtuosity_drums' },
     { what: 'FluidR3 GM 사운드폰트', who: 'Frank Wen (midi-js-soundfonts 변환)', license: 'CC BY 3.0', url: 'https://github.com/gleitz/midi-js-soundfonts' },
     { what: 'Musyng Kite 사운드폰트', who: 'midi-js-soundfonts 변환', license: 'CC BY-SA 3.0', url: 'https://github.com/gleitz/midi-js-soundfonts' },
     { what: 'FatBoy 사운드폰트', who: 'fatboy.site (midi-js-soundfonts 변환)', license: 'CC BY-SA 3.0', url: 'https://github.com/gleitz/midi-js-soundfonts' },
@@ -47,7 +49,11 @@
   };
   const KIT_FOR = { vcsl: Object.keys(VCSL_KIT), light: ['hat', 'snare', 'rim'] };
 
-  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  function withTimeout(promise, ms) {
+    let timer;
+    const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms); });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  }
 
   function gmKey(set, snd) {
     return (set.dense ? 'dense:' : '') + set.gm + '/' + GM_NAMES[snd];
@@ -80,6 +86,9 @@
   };
 
   function levelFor(role, src) {
+    if (src === 'studio/c5') return { lead: [1.5, 0.23], comp: [-1.5, 0.16], lh: [0, 0.21] }[role];
+    if (src === 'studio/bass') return [-2, 0.07];
+    if (src === 'studio/kit') return [-3, 0.08];
     if (src === 'salamander') return { lead: [8, 0.32], comp: [-2, 0.28], lh: [2, 0.3] }[role] || [-2, 0.28];
     if (src.startsWith('vcsl/')) return { ride: [-3, 0.2], crash: [-12, 0.3], hat: [-10, 0.1], ohat: [-17, 0.1], snare: [-8, 0.12], rim: [-4, 0.1] }[src.slice(5)];
     if (src.includes('/')) {
@@ -202,7 +211,8 @@
       if (!part) return level;
       const wet = new Tone.Gain(send).connect(verb);
       level.connect(wet);
-      const pan = new Tone.Panner(0).connect(level);
+      // Panner 기본값은 입력을 모노로 합치므로 스테레오 녹음의 두 채널을 유지한다.
+      const pan = new Tone.Panner({ pan: 0, channelCount: 2 }).connect(level);
       const bus = { level, wet, pan, db, send, part };
       buses.push(bus);
       setBus(bus, false);
@@ -221,10 +231,13 @@
       if (g.insts[key]) return g.insts[key];
       const [db, send] = levelFor(role === 'original' ? 'lead' : role, src);
       const part = { lead: 'melody', comp: 'comp', lh: 'comp', bass: 'bass', drum: 'drums' }[role];
-      const out = g.bus(db, send, part);
+      // 기존 세트의 레벨은 중앙의 모노 패닝에서 빠지던 3 dB를 반영해 보정한다.
+      const out = g.bus(db - (part && !src.startsWith('studio/') ? 3 : 0), send, part);
       let inst;
       const map = player.bankMaps[src];
-      if (map) {
+      if (src.startsWith('studio/')) {
+        inst = JZ.studio.instrument(out, player.bankMaps, live);
+      } else if (map) {
         const release = role === 'bass' ? 0.12 : src.startsWith('vcsl/') ? 0.4 : role === 'lead' || role === 'lh' || role === 'original' ? 1.1 : 0.8;
         inst = new Tone.Sampler({ urls: map, release }).connect(out);
       } else {
@@ -253,6 +266,10 @@
     // 음표 → [역할, 소스]. 재생 전에 악기를 미리 만들 때(g.prime)도 같은 규칙을 쓴다
     g.resolve = (n, ctx) => {
       const { sound, set, piano } = ctx;
+      if (n.sample && player.bankMaps[n.sample.key]) {
+        const role = { melody: 'lead', comp: piano ? 'lh' : 'comp', bass: piano ? 'lh' : 'bass', original: 'original', drums: 'drum' };
+        return [role[n.part], 'studio/' + n.sample.voice];
+      }
       switch (n.part) {
         case 'melody': return ['lead', g.srcFor(sound.lead, set)];
         case 'original': return ['original', g.srcFor('original', set)];
@@ -279,9 +296,10 @@
     // 한 목소리 악기(모노 신스·잡음)는 같은 시각에 두 번 시작할 수 없어서 겹치면 몇 ms 미룬다
     const MONO = new Set(['noise-brush', 'noise-pop', 'noise-snare', 'membrane-kick', 'click-rim', 'synth-upright', 'synth-electric', 'synth-sub']);
 
-    g.trigger = (n, time, dur, ctx) => {
+    g.trigger = (n, time, dur, ctx, elapsed) => {
       const [role, src] = g.resolve(n, ctx);
       const inst = g.inst(role, src);
+      if (src.startsWith('studio/')) return inst.trigger(n, time, dur, elapsed);
       const v = n.vel;
       if (MONO.has(src)) {
         // Tone은 지난 시각을 현재 시각으로 당겨 붙이므로, 같은 방식으로 맞춘 뒤 비교한다
@@ -353,6 +371,50 @@
     return notes;
   }
 
+  // 긴 곡은 기본 오프라인 컨텍스트를 잠시 멈춰 다음 구간의 타건만 추가한다.
+  // 한 그래프에서 이어서 렌더하므로 경계를 걸친 음과 리버브는 그대로 남는다.
+  async function renderOffline(player, arr, notes, ctx, duration, muted, onProgress) {
+    const original = Tone.getContext();
+    const audio = new OfflineAudioContext(2, Math.ceil(duration * 44100), 44100);
+    const off = new Tone.OfflineContext(audio);
+    const spb = 60 / arr.bpm;
+    try {
+      Tone.setContext(off);
+      const g = buildGraph(player, false);
+      g.applyEQ(player.eq);
+      g.applyFx(arr.fx);
+      g.prime(notes, ctx);
+      await g.ready;
+      const step = typeof audio.suspend === 'function' ? 5 : duration;
+      const batches = Array.from({ length: Math.ceil(duration / step) }, () => []);
+      for (const n of notes) {
+        if (n.sample && player.bankMaps[n.sample.key]) {
+          batches[Math.floor(n.start * spb / step)].push(n);
+        } else {
+          off.transport.schedule(time => g.trigger(n, time, Math.max(0.04, n.dur * spb), ctx), n.start * spb);
+        }
+      }
+      const schedule = batch => {
+        for (const n of batch) g.trigger(n, n.start * spb, Math.max(0.04, n.dur * spb), ctx);
+      };
+      schedule(batches[0]);
+      if (arr.fx?.crackle && !muted.drums) g.crackle.start(0);
+      off.transport.start(0);
+      const pending = batches.slice(1).map((batch, i) => {
+        const t = (i + 1) * step;
+        return audio.suspend(t).then(() => {
+          schedule(batch);
+          onProgress(t / duration);
+          return audio.resume();
+        });
+      });
+      const [buffer] = await Promise.all([off.render(), ...pending]);
+      return buffer.get();
+    } finally {
+      Tone.setContext(original);
+    }
+  }
+
   class Player {
     constructor() {
       this.mix = defaultMix();
@@ -361,7 +423,6 @@
       this.onEnd = null;
       this.fromBeat = 0;
       this.spb = 0.5;
-      this.usingFallback = false;
       this.setKey = 'studio';
       this.eq = { bands: JZ.EQ_DEFAULT_BANDS.map((b) => ({ ...b })), bypass: false };
       this.bankMaps = {};
@@ -369,66 +430,58 @@
       this._audio = null;
     }
 
-    init(onStatus) {
-      if (!this._init) this._init = this._build(onStatus || (() => {}));
+    init() {
+      if (!this._init) this._init = this._build().catch(err => {
+        this._init = null;
+        throw err;
+      });
       return this._init;
     }
 
-    async _build(onStatus) {
+    async _build() {
       await Tone.start();
-      onStatus('loading');
       this.g = buildGraph(this, true);
       this.g.applyEQ(this.eq);
-      const map = await this._loadBank('salamander');
-      this.usingFallback = !map;
       await this.g.ready;
-      onStatus(this.usingFallback ? 'fallback' : 'ready');
     }
 
-    // 샘플 묶음을 한 번만 받는다. 실패하면 null (그때는 합성음으로)
-    _loadBank(key) {
-      if (!this._banks[key]) {
-        let baseUrl, urls;
-        if (key === 'salamander') {
-          baseUrl = PIANO_BASE;
-          urls = {};
-          for (const n of PIANO_NOTES) urls[n] = n.replace('#', 's') + '.mp3';
-        } else if (key.startsWith('vcsl/')) {
-          // Tone의 로더는 경로를 다시 인코딩해서 공백·@가 든 주소가 깨진다 → 직접 받아 디코딩
-          const url = VCSL_BASE + encodeURI(VCSL_KIT[key.slice(5)]).replace(/,/g, '%2C');
-          this._banks[key] = withTimeout(fetch(url)
-            .then((r) => {
-              if (!r.ok) throw new Error(r.status);
-              return r.arrayBuffer();
-            })
-            .then((ab) => Tone.getContext().decodeAudioData(ab)), 40000)
-            .then((buf) => {
-              const map = { C2: new Tone.ToneAudioBuffer(buf) };
-              this.bankMaps[key] = map;
-              return map;
-            })
-            .catch(() => null);
-          return this._banks[key].then(map => { if (!map) delete this._banks[key]; return map; });
-        } else {
-          const [set, name] = key.replace(/^dense:/, '').split('/');
-          const snd = Object.keys(GM_NAMES).find((k) => GM_NAMES[k] === name);
-          baseUrl = `${GM_BASE}${set}/${name}-mp3/`;
-          urls = gmUrls(GM_RANGE[snd], key.startsWith('dense:') ? 1 : 3);
-        }
-        this._banks[key] = withTimeout(new Promise((resolve, reject) => {
-          const b = new Tone.ToneAudioBuffers({ urls, baseUrl, onload: () => resolve(b), onerror: reject });
-        }), 40000)
-          .then((b) => {
-            const map = {};
-            for (const n of Object.keys(urls)) map[n] = b.get(n);
-            this.bankMaps[key] = map;
-            return map;
-          })
-          .catch(() => null);
+    async _fetchBank(key) {
+      const local = key.startsWith('studio/');
+      if (local || key.startsWith('vcsl/')) {
+        const url = local ? 'vendor/' + key + '.mp3'
+          : VCSL_BASE + encodeURI(VCSL_KIT[key.slice(5)]).replace(/,/g, '%2C');
+        const r = await fetch(url);
+        if (!r.ok) throw new Error(r.status);
+        const buf = await Tone.getContext().decodeAudioData(await r.arrayBuffer());
+        return local ? buf : { C2: new Tone.ToneAudioBuffer(buf) };
       }
-      const loading = this._banks[key];
-      loading.then(map => { if (!map && this._banks[key] === loading) delete this._banks[key]; });
-      return loading;
+      let baseUrl, urls;
+      if (key === 'salamander') {
+        baseUrl = PIANO_BASE;
+        urls = {};
+        for (const n of PIANO_NOTES) urls[n] = n.replace('#', 's') + '.mp3';
+      } else {
+        const [set, name] = key.replace(/^dense:/, '').split('/');
+        const snd = Object.keys(GM_NAMES).find(k => GM_NAMES[k] === name);
+        baseUrl = `${GM_BASE}${set}/${name}-mp3/`;
+        urls = gmUrls(GM_RANGE[snd], key.startsWith('dense:') ? 1 : 3);
+      }
+      const buffers = await new Promise((resolve, reject) => {
+        const b = new Tone.ToneAudioBuffers({ urls, baseUrl, onload: () => resolve(b), onerror: reject });
+      });
+      return Object.fromEntries(Object.keys(urls).map(n => [n, buffers.get(n)]));
+    }
+
+    // 진행 중인 요청을 공유한다. 실패한 음원만 다음 재생에서 다시 시도한다.
+    _loadBank(key) {
+      if (this.bankMaps[key]) return this.bankMaps[key];
+      if (!this._banks[key]) {
+        this._banks[key] = withTimeout(this._fetchBank(key), 40000)
+          .then(buffer => this.bankMaps[key] = buffer)
+          .catch(() => null)
+          .finally(() => { delete this._banks[key]; });
+      }
+      return this._banks[key];
     }
 
     setSoundSet(key) {
@@ -440,40 +493,57 @@
       return { sound: arr.sound || { lead: 'piano', comp: 'piano', bass: 'upright' }, set: SOUND_SETS[this.setKey], piano: !!arr.piano };
     }
 
-    // 이 편곡을 지금 세트로 연주하는 데 필요한 샘플 묶음
+    _events(arr, ctx) {
+      const notes = performedNotes(arr);
+      return ctx.set.piano === 'c5' ? JZ.studio.score(notes, ctx.sound, ctx.piano) : notes;
+    }
+
+    // MIDI와 악보는 원래 음표를 유지하고 실제 연주할 음표에 필요한 샘플만 받는다.
     _needs(arr) {
-      const set = SOUND_SETS[this.setKey];
-      const sound = arr.sound || {};
-      const parts = new Set(arr.notes.map((n) => n.part));
-      const out = [];
-      const add = (snd) => {
-        if (!snd) return;
-        if (snd === 'piano') {
-          if (set.piano === 'gm' && set.gm) out.push([gmKey(set, 'piano'), SOUND_LABEL.piano]);
-        } else if (set.gm && GM_NAMES[snd]) out.push([gmKey(set, snd), SOUND_LABEL[snd]]);
+      const ctx = this._ctx(arr);
+      const { set, sound } = ctx;
+      const banks = new Map();
+      const parts = new Set(arr.notes.map(n => n.part));
+      if (set.piano === 'c5') {
+        for (const { sample } of this._events(arr, ctx)) {
+          if (!sample) continue;
+          banks.set(sample.key, { c5: '피아노', bass: '더블베이스', kit: '드럼' }[sample.voice]);
+          if (sample.tail) banks.set(sample.tail, '피아노 잔향');
+        }
+      }
+      const add = snd => {
+        if (set.piano === 'c5' && (snd === 'upright' || snd === 'piano')) return;
+        if (snd === 'piano' && set.piano === 'salamander') banks.set('salamander', SOUND_LABEL.piano);
+        else if (set.gm && GM_NAMES[snd]) banks.set(gmKey(set, snd), SOUND_LABEL[snd]);
       };
-      if (parts.has('melody')) add(sound.lead);
-      if (arr.piano) add('piano');
+      if (arr.piano || parts.has('original')) add('piano');
       else {
+        if (parts.has('melody')) add(sound.lead);
         if (parts.has('comp')) add(sound.comp);
         if (parts.has('bass')) add(sound.bass);
       }
-      if (parts.has('drums')) for (const d of KIT_FOR[set.drums] || []) out.push(['vcsl/' + d, '드럼']);
-      const seen = new Set();
-      return out.filter(([k]) => !this.bankMaps[k] && !seen.has(k) && seen.add(k));
+      if (parts.has('drums')) for (const d of KIT_FOR[set.drums] || []) banks.set('vcsl/' + d, '드럼');
+      return [...banks].filter(([key]) => !this.bankMaps[key]);
     }
 
     async prepare(arr, onStatus = () => {}) {
       const needs = this._needs(arr);
+      if (!needs.length) return [];
       const set = SOUND_SETS[this.setKey];
-      let done = 0;
-      if (needs.length) onStatus(`${set.name} 소리를 불러오는 중입니다… (0/${needs.length})`);
-      await Promise.all(needs.map(async ([key, label]) => {
-        await this._loadBank(key);
-        done++;
-        onStatus(`${set.name} 소리를 불러오는 중입니다… (${label}, ${done}/${needs.length})`);
-      }));
-      return needs.filter(([k]) => !this.bankMaps[k]).map(([, label]) => label);
+      let next = 0, done = 0;
+      const progress = () => onStatus(`${set.name} 소리를 불러오는 중입니다… (${done}/${needs.length})`);
+      progress();
+      // 곡 전체에 쓰인 파일 수와 무관하게 동시 디코딩 수를 제한한다.
+      const worker = async () => {
+        while (next < needs.length) {
+          const [key] = needs[next++];
+          await this._loadBank(key);
+          done++;
+          if (done % 8 === 0 || done === needs.length) progress();
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(8, needs.length) }, worker));
+      return [...new Set(needs.filter(([k]) => !this.bankMaps[k]).map(([, label]) => label))];
     }
 
     play(arr, fromBeat = 0, loopEnd = null, offsetBeats = 0) {
@@ -488,7 +558,7 @@
         T.setLoopPoints(0, (loopEnd - fromBeat) * this.spb);
         T.loop = true;
       }
-      for (const n of performedNotes(arr)) {
+      for (const n of this._events(arr, ctx)) {
         // 경계보다 살짝 앞당긴 타격음은 첫 박에 붙이고, 길게 끌던 음은 남은 만큼 복원한다.
         if (loopEnd != null && n.start >= loopEnd - 0.03) continue;
         const offset = n.start - fromBeat;
@@ -498,7 +568,7 @@
         let dur = Math.max(0.04, (held ? n.dur + offset : n.dur) * this.spb);
         if (loopEnd != null) dur = Math.min(dur, (loopEnd - fromBeat) * this.spb - at);
         T.schedule((time) => {
-          if (!this.muted[n.part]) this.g.trigger(n, time, dur, ctx);
+          if (!this.muted[n.part]) this.g.trigger(n, time, dur, ctx, held ? -offset * this.spb : 0);
         }, at);
       }
       if (loopEnd == null) T.schedule((time) => Tone.Draw.schedule(() => this._finished(), time), (arr.total - fromBeat) * this.spb + 1.5);
@@ -570,41 +640,12 @@
 
     // 오프라인 렌더 → AudioBuffer. onProgress(0..1)
     async render(arr, { muted = {}, onProgress = () => {}, onStatus = () => {} } = {}) {
-      await this._loadBank('salamander');
       await this.prepare(arr, onStatus);
-      const spb = 60 / arr.bpm;
-      const duration = arr.total * spb + 3;
+      const duration = arr.total * 60 / arr.bpm + 3;
       const ctx = this._ctx(arr);
-      const eq = this.eq;
-      let estimate = null;
-      const buffer = await Tone.Offline(async (off) => {
-        const g = buildGraph(this, false);
-        g.applyEQ(eq);
-        g.applyFx(arr.fx);
-        const notes = performedNotes(arr).filter((n) => !muted[n.part]);
-        g.prime(notes, ctx);
-        await g.ready;
-        const T = off.transport;
-        for (const n of notes) {
-          const dur = Math.max(0.04, n.dur * spb);
-          T.schedule((time) => g.trigger(n, time, dur, ctx), n.start * spb);
-        }
-        // 앞 절반: 음표를 시간순으로 배치(실제 진행), 뒤 절반: 실제 렌더링(진행을 알 수 없어 점점 다가가는 추정치)
-        const step = Math.max(1, duration / 40);
-        for (let t = step; t < duration; t += step) {
-          T.schedule(() => {
-            onProgress(0.5 * (t / duration));
-            if (t + step >= duration && !estimate) {
-              let p = 0.5;
-              estimate = setInterval(() => onProgress((p += (0.97 - p) * 0.06)), 250);
-            }
-          }, t);
-        }
-        if (arr.fx && arr.fx.crackle && !muted.drums) g.crackle.start(0);
-        T.start(0);
-      }, duration, 2, 44100).finally(() => clearInterval(estimate));
+      const notes = this._events(arr, ctx).filter(n => !muted[n.part]);
+      const out = await renderOffline(this, arr, notes, ctx, duration, muted, onProgress);
       // 리미터를 넘는 순간 피크가 있으면 전체를 -1 dBFS로 낮춰 파일에서 잘리지 않게
-      const out = buffer.get();
       let peak = 0;
       for (let c = 0; c < out.numberOfChannels; c++) {
         const d = out.getChannelData(c);
