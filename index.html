@@ -16,12 +16,18 @@
     <symbol id="i-listen" viewBox="0 0 24 24"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></symbol>
     <symbol id="i-score" viewBox="0 0 24 24"><path d="M9 18V5l12-3v13M9 9l12-3"/><ellipse cx="6" cy="18.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></symbol>
     <symbol id="i-roll" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16m5-16v16m5-16v16"/><path stroke-width="3" d="M7 5v7M17 5v7"/></symbol>
+    <symbol id="i-compose" viewBox="0 0 24 24"><path d="M10 17V3l9 2M16 14h6m-3-3v6"/><ellipse cx="6.5" cy="17.5" rx="3.5" ry="3"/></symbol>
     <symbol id="i-arrange" viewBox="0 0 24 24"><path d="M4 6h4m5 0h7M4 12h10m5 0h1M4 18h1m5 0h10"/><circle cx="10.5" cy="6" r="2.5"/><circle cx="16.5" cy="12" r="2.5"/><circle cx="7.5" cy="18" r="2.5"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16 13-13a2.1 2.1 0 0 1 3 3L7 19l-5 2zM14 6l4 4m-6 11h10"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 10v4m4.5-9v14M12 2v20m4.5-15v10M21 9v6"/></symbol>
     <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v2M3 18l2-7h17l-2 7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></symbol>
-    <symbol id="i-add" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="mood-bright" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="mood-calm" viewBox="0 0 24 24"><path d="M3 7q2-3 6 0t6 0 6 0M3 12q2-3 6 0t6 0 6 0M3 17q2-3 6 0t6 0 6 0"/></symbol>
+    <symbol id="mood-sad" viewBox="0 0 24 24"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Zm-3.5 13a3.5 3.5 0 0 0 3.5 3.5"/></symbol>
+    <symbol id="mood-exciting" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+    <symbol id="mood-dreamy" viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 0 11 11A8 8 0 0 1 10 3ZM18 2v6m-3-3h6"/></symbol>
+    <symbol id="mood-jazzy" viewBox="0 0 24 24"><path d="M8 17V6l12-3v11M8 9l12-3"/><ellipse cx="5" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="14.5" rx="3" ry="2.5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
     <symbol id="i-loop" viewBox="0 0 24 24"><path d="m16 2 3 3-3 3M5 14V9a4 4 0 0 1 4-4h10M8 22l-3-3 3-3m11-6v5a4 4 0 0 1-4 4H5"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 1-6.5 5M5 2l5 1-2 4"/><text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="9" font-weight="700">10</text></symbol>
@@ -43,12 +49,13 @@
         <button type="button" id="to-listen" role="tab" aria-controls="view-listen" aria-selected="true" tabindex="0"><svg class="icon" aria-hidden="true"><use href="#i-listen"/></svg>감상</button>
         <button type="button" id="to-score" role="tab" aria-controls="view-score" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-score"/></svg>악보</button>
         <button type="button" id="to-roll" role="tab" aria-controls="view-roll" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-roll"/></svg>피아노롤</button>
+        <button type="button" id="to-compose" role="tab" aria-controls="view-compose" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-compose"/></svg>작곡</button>
         <button type="button" id="to-arrange" role="tab" aria-controls="view-arrange" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-arrange"/></svg>편곡</button>
         <button type="button" id="to-edit" role="tab" aria-controls="view-edit" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>곡 편집</button>
         <button type="button" id="to-sound" role="tab" aria-controls="view-sound" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>사운드</button>
       </div>
       <div class="file-tools">
-        <button type="button" class="ghost" id="open-library" aria-haspopup="dialog" title="파일 불러오기 또는 새 곡 작곡하기"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>곡 열기</button>
+        <button type="button" class="ghost" id="open-library" aria-haspopup="dialog" title="곡 또는 프로젝트 불러오기"><svg class="icon" aria-hidden="true"><use href="#i-open"/></svg>곡 열기</button>
         <div class="menu-wrap">
           <button type="button" class="primary save-btn" id="export" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg>저장</button>
         <div class="menu" id="export-menu" role="menu" hidden>
@@ -173,6 +180,53 @@
         <span class="k bass band-only">베이스</span>
         <span class="k original">원곡</span>
       </p>
+    </section>
+
+    <section id="view-compose" class="page" role="tabpanel" aria-labelledby="to-compose" hidden>
+      <div class="page-head">
+        <h2>작곡</h2>
+        <button type="button" class="ghost" id="c-restore" hidden>현재 곡 설정 불러오기</button>
+      </div>
+      <form id="compose-form" class="columns">
+        <div class="panel">
+          <fieldset class="control">
+            <legend>곡 분위기</legend>
+            <div class="mood-list" id="mood-list"></div>
+          </fieldset>
+        </div>
+        <div class="panel controls">
+          <div class="compose-key">
+            <div class="control">
+              <label class="lbl" for="c-key">조성</label>
+              <select id="c-key">
+                <option value="auto">자동</option>
+              </select>
+            </div>
+            <fieldset class="control seg" id="c-mode">
+              <legend>장조·단조</legend>
+              <label><input type="radio" name="c-mode" value="auto" checked>분위기대로</label>
+              <label><input type="radio" name="c-mode" value="major">장조</label>
+              <label><input type="radio" name="c-mode" value="minor">단조</label>
+            </fieldset>
+          </div>
+          <fieldset class="control seg" id="c-meter">
+            <legend>박자</legend>
+            <label><input type="radio" name="c-meter" value="4" checked>4/4</label>
+            <label><input type="radio" name="c-meter" value="3">3/4 왈츠</label>
+          </fieldset>
+          <fieldset class="control seg" id="c-bars">
+            <legend>길이</legend>
+            <label><input type="radio" name="c-bars" value="16">16마디</label>
+            <label><input type="radio" name="c-bars" value="32" checked>32마디</label>
+          </fieldset>
+          <div class="compose-action">
+            <button type="submit" class="primary" id="c-go" aria-describedby="compose-hint">
+              <svg class="icon" aria-hidden="true"><use href="#i-compose"/></svg><span>새 곡 작곡하기</span>
+            </button>
+            <p class="hint" id="compose-hint">현재 곡을 보관하려면 먼저 저장하세요.</p>
+          </div>
+        </div>
+      </form>
     </section>
 
     <section id="view-arrange" class="page" role="tabpanel" aria-labelledby="to-arrange" hidden>
@@ -320,7 +374,6 @@
             <button type="button" class="ghost small" id="analyze-again">원본 다시 분석</button>
             <p class="hint">원래 녹음에서 다시 시작합니다. 편집 메뉴에서 실행 취소할 수 있습니다.</p>
           </details>
-          <button type="button" class="ghost recompose" id="recompose" hidden>같은 설정으로 다시 작곡</button>
         </section>
       </div>
     </section>
@@ -387,7 +440,6 @@
       <strong>파일 선택 또는 끌어 놓기</strong>
       <span>MIDI, WAV, MP3, M4A, .musicgen 프로젝트</span>
     </button>
-    <button type="button" class="primary" id="open-compose" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-add"/></svg>새 곡 작곡하기</button>
   </dialog>
   <input type="file" id="file" accept=".musicgen,.mid,.midi,.wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*" hidden>
 
@@ -423,43 +475,6 @@
         <button type="button" class="ghost" id="clear-chord">자동으로</button>
         <button type="button" class="ghost" id="cancel-chord">취소</button>
         <button type="submit" class="primary">적용</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="compose-dialog" aria-labelledby="compose-title">
-    <form method="dialog" id="compose-form">
-      <h2 id="compose-title">새 곡 작곡</h2>
-      <p class="dialog-sub">분위기와 길이를 고르면 멜로디와 코드를 새로 짓습니다. 만든 곡은 지금 고른 밴드 스타일이나 피아노 장르로 바로 편곡돼요.</p>
-      <fieldset class="mood-list" id="mood-list">
-        <legend>분위기</legend>
-      </fieldset>
-      <div class="dialog-grid">
-        <label class="field">조성
-          <select id="c-key">
-            <option value="auto">자동</option>
-          </select>
-        </label>
-        <fieldset class="seg" id="c-mode">
-          <legend>장조·단조</legend>
-          <label><input type="radio" name="c-mode" value="auto" checked>분위기대로</label>
-          <label><input type="radio" name="c-mode" value="major">장조</label>
-          <label><input type="radio" name="c-mode" value="minor">단조</label>
-        </fieldset>
-        <fieldset class="seg" id="c-meter">
-          <legend>박자</legend>
-          <label><input type="radio" name="c-meter" value="4" checked>4/4</label>
-          <label><input type="radio" name="c-meter" value="3">3/4 왈츠</label>
-        </fieldset>
-        <fieldset class="seg" id="c-bars">
-          <legend>길이</legend>
-          <label><input type="radio" name="c-bars" value="16">16마디</label>
-          <label><input type="radio" name="c-bars" value="32" checked>32마디</label>
-        </fieldset>
-      </div>
-      <div class="dialog-actions">
-        <button type="button" class="ghost" id="c-cancel">취소</button>
-        <button type="submit" class="primary" id="c-go">작곡하기</button>
       </div>
     </form>
   </dialog>

@@ -116,7 +116,7 @@ test(engine + ' listening, score navigation and playback across workspaces', asy
   const position = () => page.evaluate(() => Number(document.getElementById('seek').value));
   const current = () => page.locator('main > [role=tabpanel]:visible').getAttribute('id');
   assert.equal(await current(), 'view-listen');
-  assert.equal(await page.locator('#navigation [role=tab]').count(), 6);
+  assert.equal(await page.locator('#navigation [role=tab]').count(), 7);
   assert.equal(await page.locator('#view-listen #play').isVisible(), true);
   assert.equal(await page.locator('#style-list').isVisible(), false);
   assert.equal(await page.locator('script[src*="abcjs"]').count(), 0);
@@ -138,6 +138,10 @@ test(engine + ' listening, score navigation and playback across workspaces', asy
   assert.equal((await page.locator('#chart .now').getAttribute('aria-label')).split('마디')[0], bar);
   await click('to-roll');
   await page.waitForSelector('.playhead:visible');
+  await page.focus('#to-roll');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await current(), 'view-compose');
+  await page.click('#mood-list label:has([value="calm"])');
   await page.waitForFunction(s => Number(document.getElementById('seek').value) > s + 0.1, start);
   await click('play');
   const paused = await position();
@@ -168,7 +172,7 @@ test(engine + ' listening, score navigation and playback across workspaces', asy
 
   for (const width of [390, 320, 1024]) {
     await page.setViewportSize({ width, height: 820 });
-    for (const view of ['arrange', 'edit', 'sound', 'score', 'roll', 'listen']) {
+    for (const view of ['compose', 'arrange', 'edit', 'sound', 'score', 'roll', 'listen']) {
       await click('to-' + view);
       assert.equal(await current(), 'view-' + view);
       if (view === 'arrange' && width < 960) {
@@ -183,8 +187,14 @@ test(engine + ' listening, score navigation and playback across workspaces', asy
     }
   }
   await click('open-library');
-  await click('open-compose');
+  assert.equal(await page.isVisible('#library #drop'), true);
+  assert.doesNotMatch(await page.innerText('#library'), /작곡/);
+  await click('library-close');
+  await click('to-compose');
+  assert.equal(await page.isChecked('input[name=c-mood][value=calm]'), true);
   await click('c-go');
+  assert.equal(await current(), 'view-compose');
   assert.equal(await page.evaluate(() => MusicGen.state.source), 'composed');
+  assert.equal(await page.evaluate(() => MusicGen.state.song.composed.mood), 'calm');
   assert.deepEqual(errors, []);
 });

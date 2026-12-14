@@ -1,4 +1,4 @@
-// 화면 연결: 불러오기(MIDI·오디오·작곡), 편곡 방식과 스타일, 재생, 악기 소리, 이퀄라이저, 저장.
+// 화면 연결: 불러오기(MIDI·오디오), 작곡, 편곡 방식과 스타일, 재생, 악기 소리, 이퀄라이저, 저장.
 (function () {
   const JZ = window.JZ;
   const $ = (id) => document.getElementById(id);
@@ -152,7 +152,9 @@
     state.audio = audio;
     state.audioFile = null;
     state.seed = 1;
-    $('recompose').hidden = source !== 'composed';
+    if (source === 'composed') setComposer(state.composeOpts);
+    else state.composeOpts = null;
+    updateComposerAction();
     updateSourceExport();
     fitTempo();
     syncOutputs();
@@ -227,32 +229,34 @@
   const KEY_NAMES = ['C', 'C#/Db', 'D', 'Eb', 'E', 'F', 'F#/Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
   function buildComposer() {
-    if (!JZ.compose || !JZ.COMPOSE_MOODS) {
-      $('open-compose').hidden = true;
-      return;
-    }
-    const saved = store.get('compose', {});
     const list = $('mood-list');
     Object.entries(JZ.COMPOSE_MOODS).forEach(([key, m], i) => {
       const l = document.createElement('label');
-      l.innerHTML = '<input type="radio" name="c-mood"><b></b><span></span>';
+      l.innerHTML = '<input type="radio" name="c-mood">'
+        + `<svg class="icon mood-${key}" aria-hidden="true"><use href="#mood-${key}"/></svg><b></b><span></span>`;
       const input = l.querySelector('input');
       input.value = key;
-      input.checked = saved.mood ? saved.mood === key : i === 0;
+      input.defaultChecked = i === 0;
       l.querySelector('b').textContent = m.name;
       l.querySelector('span').textContent = m.blurb || '';
       list.appendChild(l);
     });
     KEY_NAMES.forEach((n, pc) => $('c-key').appendChild(new Option(n, String(pc))));
-    if (saved.tonic != null) $('c-key').value = String(saved.tonic);
-    for (const [name, v] of [['c-mode', saved.mode || 'auto'], ['c-meter', String(saved.meter || 4)], ['c-bars', String(saved.bars || 32)]]) {
-      const r = document.querySelector(`input[name="${name}"][value="${v}"]`);
-      if (r) r.checked = true;
+    setComposer(store.get('compose', null));
+  }
+
+  function setComposer(opts) {
+    const form = $('compose-form');
+    form.reset();
+    if (!opts) return;
+    if (Number.isInteger(opts.tonic) && KEY_NAMES[opts.tonic]) $('c-key').value = String(opts.tonic);
+    for (const key of ['mood', 'mode', 'meter', 'bars']) {
+      if (opts[key] != null) form.elements['c-' + key].value = String(opts[key]);
     }
   }
 
   function readComposer() {
-    const val = (name) => (document.querySelector(`input[name="${name}"]:checked`) || {}).value;
+    const val = name => $('compose-form').elements[name].value;
     const key = $('c-key').value;
     const mode = val('c-mode');
     return {
@@ -265,6 +269,13 @@
     };
   }
 
+  function updateComposerAction() {
+    const last = state.composeOpts;
+    const same = last && Object.entries(readComposer()).every(([key, value]) => value === (last[key] ?? null));
+    $('c-go').querySelector('span').textContent = same ? '같은 설정으로 다시 작곡' : '새 곡 작곡하기';
+    $('c-restore').hidden = !last || same;
+  }
+
   function composeSong(opts) {
     const seed = Math.floor(Math.random() * 1e9);
     const song = JZ.compose({ ...opts, seed });
@@ -273,22 +284,19 @@
     useSong(song, null, 'composed');
     regenerate();
     markDemo(null);
-    const mood = (JZ.COMPOSE_MOODS[opts.mood] || {}).name || '';
-    setStatus(`새 곡 "${song.name}"${josa(song.name, '을', '를')} 지었습니다 (${mood}, ${JZ.keyName(song.key)}, ${song.bars}마디). 스타일이나 피아노 장르를 바꿔 가며 들어 보세요.`);
+    setStatus(`‘${song.name}’${josa(song.name, '을', '를')} 작곡했습니다. ${JZ.keyName(song.key)} · ${song.bars}마디`);
   }
 
-  $('open-compose').addEventListener('click', (e) => {
-    e.stopPropagation();
-    $('library').close();
-    $('compose-dialog').showModal();
-  });
-  $('c-cancel').addEventListener('click', () => $('compose-dialog').close());
+  $('c-restore').onclick = () => {
+    setComposer(state.composeOpts);
+    updateComposerAction();
+    $('c-go').focus();
+  };
+  $('compose-form').addEventListener('change', updateComposerAction);
   $('compose-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    $('compose-dialog').close();
     composeSong(readComposer());
   });
-  $('recompose').addEventListener('click', () => state.composeOpts && composeSong(state.composeOpts));
 
   // ---------- 멜로디 트랙 ----------
 
