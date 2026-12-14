@@ -86,7 +86,10 @@
       canvas.addEventListener('keydown', (e) => this.onKey(e));
       this.resize();
       const loop = () => {
-        if (this.visible) this.draw();
+        if (this.visible && (this.dirty || this.opts.isPlaying() || this.peaks.some(x => x > 0.01))) {
+          this.draw();
+          this.dirty = false;
+        }
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
@@ -102,7 +105,13 @@
       this.opts.onChange({ bands: this.eq.bands.map((b) => ({ ...b })), bypass: this.eq.bypass });
     }
 
+    invalidate() {
+      this.dirty = true;
+      this.curve = null;
+    }
+
     resize() {
+      this.invalidate();
       const dpr = window.devicePixelRatio || 1;
       const r = this.canvas.getBoundingClientRect();
       this.w = r.width;
@@ -145,6 +154,7 @@
         });
       }
       this.sel = i;
+      this.dirty = true;
       // 그냥 누르기만 하면 밴드를 고르기만 하고, 실제로 끌어야 값이 바뀐다
       this.drag = { id: e.pointerId, x0: px, y0: py, moved: false };
       this.canvas.setPointerCapture(e.pointerId);
@@ -205,6 +215,7 @@
     }
 
     updateReadout() {
+      this.invalidate();
       const el = this.opts.readout;
       if (!el) return;
       const b = this.eq.bands[this.sel];
@@ -289,9 +300,15 @@
       ctx.globalAlpha = 1;
 
       // 응답 곡선
-      const bands = this.eq.bypass ? this.eq.bands.map((b) => ({ ...b, gain: 0 })) : this.eq.bands;
-      const pts = [];
-      for (let px = 34; px <= w - 12; px += 2) pts.push([px, this.y(Math.max(-G_MAX, Math.min(G_MAX, totalDb(bands, this.f(px)))))]);
+      if (!this.curve) {
+        const bands = this.eq.bypass ? [] : this.eq.bands;
+        this.curve = [];
+        for (let px = 34; px <= w - 12; px += 2) {
+          this.curve.push([px, this.y(Math.max(-G_MAX, Math.min(G_MAX, totalDb(bands, this.f(px)))))]);
+        }
+      }
+      const pts = this.curve;
+      if (!pts.length) return;
       const fill = ctx.createLinearGradient(0, top, 0, bottom);
       fill.addColorStop(0, accent + '66');
       fill.addColorStop(0.5, accent + '14');

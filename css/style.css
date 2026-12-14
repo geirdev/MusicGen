@@ -656,3 +656,13 @@ button:disabled { cursor: default; opacity: 0.5; }
 #sections button { background: transparent; border: 0; padding: 7px 10px; cursor: pointer; font-size: 14px; }
 #sections button:first-child { grid-column: 1 / -1; color: var(--accent); border-bottom: 1px solid var(--sleeve-line); }
 #sections button:enabled:hover { background: var(--paper); color: var(--sleeve-deep); }
+
+.roll .playhead {
+  pointer-events: none;
+  position: absolute;
+  top: 20px;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--paper);
+}

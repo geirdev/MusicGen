@@ -34,7 +34,7 @@
   const mixer = JZ.createMixer($('mixer'), applyMutes);
   $('mix-reset').onclick = () => mixer.set(JZ.defaultMix(), state.mode);
   const roll = new JZ.Roll($('roll'), $('roll-canvas'), seek);
-  let chart = null;
+  let chart = null, currentChord = null;
   let busy = null;
   let playRequest = 0;
   const pianoGenres = () => JZ.PIANO_GENRES || {};
@@ -411,6 +411,7 @@
     syncOutputs();
     readOpts();
     roll.setPalette();
+    eqUI.invalidate();
     regenerate();
   }
 
@@ -461,6 +462,7 @@
     const o = { ...state.opts, seed: state.seed };
     state.arr = state.mode === 'piano' ? JZ.arrangePiano(song, o) : JZ.arrange(song, o);
     loopRange();
+    currentChord = JZ.ARR.makeChordAt(state.arr.chords);
     roll.setData(state.arr, song);
     chart = JZ.renderChart($('chart'), state.arr, seek);
     renderFacts();
@@ -561,18 +563,19 @@
     if (!arr) return;
     const totalSec = (arr.total * 60) / arr.bpm;
     const cur = beat == null ? 0 : (beat * 60) / arr.bpm;
-    $('now-time').textContent = `${fmtTime(cur)} / ${fmtTime(totalSec)}`;
+    const clock = `${fmtTime(Math.min(cur, totalSec))} / ${fmtTime(totalSec)}`;
+    if ($('now-time').textContent !== clock) $('now-time').textContent = clock;
     if (beat == null) {
       $('now-chord').textContent = arr.chords[0] ? arr.chords[0].symbol : '—';
       return;
     }
-    const c = arr.chords.filter((x) => x.start <= beat + 1e-6).pop();
-    $('now-chord').textContent = c ? c.symbol : '—';
+    const symbol = currentChord(beat)?.symbol || '—';
+    if ($('now-chord').textContent !== symbol) $('now-chord').textContent = symbol;
   }
 
   function tick() {
     if (state.playing === 'arr') {
-      const beat = player.position();
+      const beat = Math.min(state.arr.total, player.position());
       roll.follow(beat);
       if (chart) chart.highlight(beat);
       updateClock(beat);

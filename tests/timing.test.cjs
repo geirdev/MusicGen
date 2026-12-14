@@ -65,3 +65,14 @@ test('seeking starts near-boundary hits at zero and restores held notes only', (
     assert.deepEqual(played, [[72, 0, 1], [40, 0, 1], [49, 0, 1]]);
   } finally { global.Tone = old; }
 });
+
+test('viewport index includes held and visible notes while skipping hidden ones', () => {
+  const events = [
+    { start: 0, dur: 6 }, { start: 1, dur: 1 },
+    { start: 4, dur: 1 }, { start: 10, dur: 1 },
+  ];
+  const visible = JZ.indexEvents(events);
+  assert.deepEqual(visible(3, 5), [events[0], events[2]]);
+  assert.deepEqual(visible(7, 8), []);
+  assert.deepEqual(visible(9, 12), [events[3]]);
+});

@@ -19,6 +19,27 @@
   const LANE_TOP = 46;
   const LANE_DRUM = 30;
 
+  // 정렬된 음표의 누적 종료 시각을 검색하면 화면 왼쪽에서 이어지는 긴 음도 놓치지 않는다.
+  function indexEvents(events) {
+    const ends = new Float64Array(events.length);
+    let end = 0;
+    events.forEach((n, i) => { ends[i] = end = Math.max(end, n.start + n.dur); });
+    return (from, to) => {
+      let lo = 0, hi = events.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (ends[mid] < from) lo = mid + 1;
+        else hi = mid;
+      }
+      const visible = [];
+      while (lo < events.length && events[lo].start <= to) {
+        const n = events[lo++];
+        if (n.start + n.dur >= from) visible.push(n);
+      }
+      return visible;
+    };
+  }
+
   class Roll {
     constructor(scroller, canvas, onSeek) {
       this.scroller = scroller;
@@ -27,7 +48,10 @@
       this.spacer = scroller.querySelector('.roll-spacer');
       this.arr = null;
       this.ppb = 26; // 박당 픽셀
-      this.playBeat = null;
+      this.playhead = document.createElement('div');
+      this.playhead.className = 'playhead';
+      this.playhead.hidden = true;
+      scroller.appendChild(this.playhead);
       this.showOriginal = true;
       scroller.addEventListener('scroll', () => this.draw());
       new ResizeObserver(() => this.resize()).observe(scroller);
@@ -57,6 +81,9 @@
           if (n.start >= from - 1e-6) this.original.push({ pitch: n.pitch + arr.melodyShift, start: n.start - from + at, dur: n.dur });
         }
       }
+      this.visibleNotes = indexEvents(arr.notes);
+      this.visibleOriginal = indexEvents(this.original);
+      this.visibleChords = indexEvents(arr.chords);
       const pitched = arr.notes.filter((n) => n.part !== 'drums');
       const ps = pitched.map((n) => n.pitch).concat(this.original.map((n) => n.pitch));
       this.lo = ps.reduce((lo, p) => Math.min(lo, p), 108) - 2;
@@ -79,12 +106,12 @@
     }
 
     follow(beat) {
-      this.playBeat = beat;
+      this.playhead.hidden = beat == null;
       if (beat != null) {
+        this.playhead.style.transform = 'translateX(' + Math.round(beat * this.ppb) + 'px)';
         const x = beat * this.ppb - this.scroller.scrollLeft;
         if (x > this.w * 0.72 || x < 0) this.scroller.scrollLeft = Math.max(0, beat * this.ppb - this.w * 0.25);
       }
-      this.draw();
     }
 
     draw() {
@@ -103,7 +130,8 @@
       // 섹션 띠와 마디선
       ctx.font = '600 12px "IBM Plex Sans KR", sans-serif';
       ctx.textBaseline = 'middle';
-      for (const s of arr.sections) {
+      for (const [i, s] of arr.sections.entries()) {
+        if (arr.sections[i + 1]?.start <= b0) continue;
         const sx = x(s.start);
         if (sx > w) continue;
         ctx.fillStyle = COLORS.dim;
@@ -116,8 +144,7 @@
       }
       // 코드 이름
       ctx.font = '800 17px "Big Shoulders Display", sans-serif';
-      for (const c of arr.chords) {
-        if (c.start + c.dur < b0 || c.start > b1) continue;
+      for (const c of this.visibleChords(b0, b1)) {
         ctx.fillStyle = c.added ? COLORS.added : COLORS.text;
         ctx.fillText(c.symbol, x(c.start) + 5, 36);
       }
@@ -125,15 +152,15 @@
       if (this.showOriginal) {
         ctx.strokeStyle = COLORS.original;
         ctx.lineWidth = 1;
-        for (const n of this.original) {
-          if (n.start + n.dur < b0 || n.start > b1) continue;
+        for (const n of this.visibleOriginal(b0, b1)) {
           ctx.strokeRect(x(n.start) + 0.5, y(n.pitch) + 0.5, Math.max(2, n.dur * ppb - 1), Math.max(2, rowH - 1));
         }
       }
       // 음표
+      const visible = this.visibleNotes(b0, b1);
       for (const part of ['comp', 'bass', 'melody']) {
         ctx.fillStyle = COLORS[part];
-        for (const n of arr.notes) {
+        for (const n of visible) {
           if (n.part !== part || n.start + n.dur < b0 || n.start > b1) continue;
           ctx.fillRect(x(n.start), y(n.pitch), Math.max(2, n.dur * ppb - 1.5), Math.max(2, rowH - 1));
         }
@@ -142,18 +169,13 @@
       const dy = h - LANE_DRUM;
       const rows = { crash: 0, ride: 1, ohat: 1, hat: 2, snare: 3, rim: 3, brush: 3, kick: 4 };
       ctx.fillStyle = COLORS.drums;
-      for (const n of arr.notes) {
+      for (const n of visible) {
         if (n.part !== 'drums' || n.drum === 'pop' || n.start < b0 - 1 || n.start > b1) continue;
         const r = rows[n.drum] ?? 2;
         ctx.globalAlpha = 0.35 + n.vel * 0.65;
         ctx.fillRect(x(n.start), dy + 3 + r * 5, 2, 4);
       }
       ctx.globalAlpha = 1;
-      // 재생 위치
-      if (this.playBeat != null) {
-        ctx.fillStyle = COLORS.text;
-        ctx.fillRect(Math.round(x(this.playBeat)), 20, 2, h - 20);
-      }
     }
   }
 
@@ -163,6 +185,7 @@
     const bars = Math.ceil(arr.total / arr.meter);
     const sections = arr.sections.filter((s) => s.kind !== 'ending');
     const cells = [];
+    const inRange = indexEvents(arr.chords);
     sections.forEach((s, si) => {
       const nextStart = sections[si + 1] ? sections[si + 1].start : bars * arr.meter;
       const group = document.createElement('section');
@@ -177,8 +200,8 @@
         cell.type = 'button';
         cell.className = 'bar';
         cell.dataset.beat = B;
-        cell.setAttribute('aria-label', `${Math.round(B / arr.meter) + 1}마디부터 재생`);
-        const inBar = arr.chords.filter((c) => c.start < B + arr.meter - 1e-6 && c.start + c.dur > B + 1e-6);
+        const inBar = inRange(B + 1e-6, B + arr.meter - 1e-6);
+        cell.setAttribute('aria-label', `${Math.round(B / arr.meter) + 1}마디 ${inBar.map(c => c.symbol).join(' ')} 재생`);
         inBar.forEach((c) => {
           const span = document.createElement('span');
           span.className = 'sym' + (c.added ? ' added' : '') + (c.start < B - 1e-6 ? ' held' : '');
@@ -205,5 +228,5 @@
     };
   }
 
-  Object.assign(JZ, { Roll, renderChart });
+  Object.assign(JZ, { Roll, renderChart, indexEvents });
 })(typeof window !== 'undefined' ? window : globalThis);
