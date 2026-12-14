@@ -1,13 +1,8 @@
 # MusicGen
 
-MusicGen turns a song into a new arrangement right in the browser:
+MusicGen runs in the browser with a Korean interface. Import MIDI, transcribe a recording or compose an original tune. Arrange it in one of nine band styles or nine solo piano genres, then edit the music and mix the parts.
 
-- **Bring a song**: drop in a MIDI file, or a WAV/MP3 recording that is transcribed to MIDI, or let MusicGen compose an original tune.
-- **Arrange it** as a band (swing, bebop, ballad, bossa nova, R&B, lo-fi or funk) or as a complete two-handed **solo piano** piece (pop ballad, new age, classical, jazz ballad, swing, stride, bossa nova, R&B or boogie-woogie).
-- **Shape the sound** with five free, license-safe instrument sets and a six-band equalizer with a live spectrum.
-- **Save** the result as MIDI, WAV or MP3.
-
-The interface is in Korean.
+Save a `.musicgen` project to keep working later. Export MIDI, WAV, MP3 or a two-staff piano score in MusicXML.
 
 ## Run
 
@@ -17,35 +12,45 @@ The interface is in Korean.
 
 This opens `http://localhost:8765` in your browser. Press `Ctrl+C` in the terminal to stop it.
 
-You only need Python 3; there is nothing to install. Tone.js and the MIDI parser are bundled in `vendor/`. Instrument samples, fonts, the audio-to-MIDI model and the MP3 encoder use the network. If a sample set can't be loaded, a similar synth sound plays instead.
+Running the app requires only Python 3 and a modern browser. Tone.js and the MIDI parser are bundled in `vendor/`. Instrument samples, fonts, the audio-to-MIDI model and the MP3 encoder use the network. If a sample set can't be loaded, a similar synth sound plays instead.
 
-## How to use
+## Quick start
 
-1. **Bring a song** using the yellow panel:
-   - Drag in a MIDI file (`.mid`) or an audio file (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`), or click the panel to pick one.
-   - Audio is transcribed to MIDI first; a progress window shows each step.
-   - **Compose a new song** (새 곡 작곡하기) opens the composer.
-   - The demo buttons load public-domain tunes.
-2. **Choose how to arrange it** with the two tabs, **Band** (밴드 편곡) and **Solo piano** (피아노 솔로), then pick a style or genre tile. Press play or the space bar.
-3. **Fix the melody if needed.** For multi-track files, the **melody track** (멜로디 트랙) box shows which track was used as the tune. If you hear the wrong line, pick the vocal or lead track there.
-4. **Compare and vary.** **Play original** (원곡 듣기) plays the source (for audio input, the actual recording). **New variation** (새 변주 만들기) gives a different take with the same settings. Clicking a bar in the piano roll or chord chart plays from there.
-5. **Shape the sound** in the **Instruments** (악기 소리) and **Equalizer** (이퀄라이저) section below the piano roll.
-6. **Save** (저장) offers:
-   - the arrangement as **MIDI** (one track per part; solo piano as right and left hand),
-   - the arrangement as **WAV** or **MP3**, rendered offline with the chosen instrument set and equalizer,
-   - for audio input, **the transcribed MIDI**; for composed songs, **the lead sheet as MIDI**.
+1. Choose a demo, drop a MIDI file from `samples/` on the yellow panel or click **새 곡 작곡하기** to compose. You can also drop a recording or an existing `.musicgen` file.
+2. Select **밴드 편곡** (band) or **피아노 솔로** (solo piano), then choose a style. Use the play button or space bar. **원곡 듣기** plays the source, including the actual recording for audio imports.
+3. For multi-track files, use **멜로디 트랙** to pick a different lead. Do this before editing the song. Changing tracks after a structural edit restarts from the imported music and can be undone.
+4. Use **새 변주 만들기** to try another arrangement with the same settings. Click in the piano roll or chord chart to play from that location.
+5. Open **파트별 믹서** to change the level, stereo pan and reverb of each part. **솔로** isolates one or more parts. Use **들을 파트** to mute parts.
+6. Choose **저장** and the format you want.
 
-Test MIDI files are in `samples/`. Inputs longer than 4,096 bars should be split before import. The audio analysis runs in a dedicated worker. Offline export uses an isolated audio context so cancelling the job leaves playback available.
+## Editing and practice
 
-## Tests
+The editor and playback loop use different bar numbers.
 
-With Node.js 22, run `node --test tests/*.test.cjs`. No npm install is needed. The tests cover the demo and composer settings across all arrangers, timing, melody extraction, large inputs, seeking and MIDI metadata.
+- **Original bars** are in **원곡 코드 · 선율 · 구성 편집** under the chord chart. Click a bar, choose a root and chord quality or try a suggestion. You can split the bar into two chords. **적용** locks the choice across styles and variations. **자동으로** returns that bar to automatic harmony.
+- **선율 다시 작곡** rewrites the melody in the selected range for a chosen mood. **구간 전조** shifts the range by the selected number of semitones, including locked chords. Click a section name to select its bars. Use the arrows to move it, duplicate or delete it, or append eight bars with **8마디 이어 작곡**.
+- **Arranged bars** include the intro, solo and ending. Choose the first and last bars above the piano roll and enable **구간 반복**. Clicking the roll or chart exits the loop. Exports cover the full arrangement.
+- In piano mode, **연주 난이도** limits simultaneous keys per hand to one for beginners or three for intermediate players. Advanced keeps the original texture. **한 손 간격** sets a maximum reach of 9, 12 or 16 semitones. Enable **자동 서스테인 페달** for sustained audio, MIDI CC64 and pedal markings.
+
+## Saving and reopening
+
+| Save option | Contents |
+| --- | --- |
+| 프로젝트 저장 | A local `.musicgen` file with song data, edits, variation number, settings, mix, EQ and loop |
+| 편곡을 MIDI로 | One track per audible part, with separate hands in solo piano mode |
+| 피아노 악보 저장 | Two-staff MusicXML 4.0 in solo piano mode. Notes are rounded to sixteenths before swing, timing variations and the final slowdown. |
+| 편곡을 WAV로 / MP3로 | Stereo audio with the current sounds, mix and EQ. MP3 uses 192 kbps. |
+| 오디오를 바꾼 MIDI / 작곡한 곡을 MIDI로 | Transcribed notes or the composed melody and accompaniment before arrangement |
+
+**Audio projects include a copy of the original recording.** Consider this before sharing a project. MIDI imports are stored as parsed song data. Drop a project on the yellow panel to reopen it. Undo and redo cover up to 40 song edits during the current session. Reopening starts a new history.
+
+Mute and solo affect the arrangement exports, including MIDI and MusicXML. Volume, pan, reverb and EQ affect playback and the WAV/MP3 files. Audio export runs in a separate browser frame. Cancelling a render leaves playback available.
 
 ## Band styles
 
 Picking a style switches the screen colors and resets tempo, swing, harmony and form to that style's defaults.
 
-If the original tempo is outside the style's range, MusicGen counts the song in double time (a slow song played as swing or bossa nova) or half time (a fast song played as R&B, lo-fi or funk). That way the melody keeps its original real-time speed. Ballad is the exception: it slows the song down on purpose.
+MusicGen can count a slow song in double time, or a fast song in half time for styles such as R&B and reggae. It then fits the tempo to the style's range. The melody may speed up or slow down when the source falls outside that range.
 
 | Style | BPM | Rhythm and accompaniment | Instruments |
 | --- | --- | --- | --- |
@@ -56,10 +61,12 @@ If the original tempo is outside the style's range, MusicGen counts the song in 
 | R&B | 70–98 | 16th-note feel, backbeat, syncopated bass, add9 / m11 / 9sus4 chords, 16th pentatonic runs | Rhodes, electric bass |
 | Lo-fi | 68–90 | Lazy swung-16th boom-bap drums, late snare, low-pass filter and vinyl crackle | Rhodes, sub bass |
 | Funk | 94–118 | 16th hi-hats, ghost snares, octave-popping bass, staccato clavinet, dominant 9 chords | Rhodes, clavinet, electric bass |
+| Pop rock | 98–154 | Straight eighths and a strong backbeat | Piano, steel-string guitar, electric bass |
+| Reggae | 68–96 | Offbeat guitar chords and a one-drop groove | Rhodes, clean electric guitar, electric bass |
 
 ## Solo piano genres
 
-The solo piano arranger writes both hands. The melody stays on top in the right hand, with its own harmony notes underneath. The left hand plays the genre's accompaniment pattern. Hand spans stay playable, and low notes are never stacked into muddy thirds.
+The solo piano arranger writes both hands. The melody stays on top in the right hand, with its own harmony notes underneath. The left hand plays the genre's accompaniment pattern. The difficulty and reach controls can simplify wide or dense chords.
 
 | Genre | Left hand | Right hand |
 | --- | --- | --- |
@@ -67,55 +74,57 @@ The solo piano arranger writes both hands. The melody stays on top in the right 
 | New age | Wide 8th-note arpeggios spanning a 10th, add9/sus2 colors | Simple melody, occasional octaves |
 | Classical | Alberti bass (waltz bass in 3/4) | Melody with turns and trills, closing arpeggio |
 | Jazz ballad | Rootless voicings with a bass note on the downbeat, soft swing | Block chords under long melody notes, fills in gaps |
-| Swing | Bass note plus 7th/10th shells in a Charleston rhythm; walking bass with chromatic approaches in the variation | Bebop 8th-note lines in the gaps, locked-hands block chords in the variation |
+| Swing | Bass note plus 7th/10th shells in a Charleston rhythm, then walking bass with chromatic approaches in the variation | Bebop 8th-note lines in the gaps, locked-hands block chords in the variation |
 | Stride | Bass note or 10th on 1 and 3, chord on 2 and 4 | Melody in octaves with chord stabs |
 | Bossa nova | Root and fifth with syncopated guitar-like chords | Melody with light anticipations |
-| R&B | Octave bass on beat 1, lush rootless voicings (maj9, m11, 9sus4) pushed onto 16ths, 16th approach notes; 16th swing, half time for fast songs | 16th pentatonic riffs in the gaps, blue-note slides |
+| R&B | Octave bass on beat 1, lush rootless voicings (maj9, m11, 9sus4) pushed onto 16ths, 16th approach notes and 16th swing, half time for fast songs | 16th pentatonic riffs in the gaps, blue-note slides |
 | Boogie-woogie | Swung walking boogie pattern, dominant 7ths | Melody with blue-note grace notes and stabs |
 
-Form: intro → theme → (optionally) a varied chorus with the melody in octaves and richer harmony → an ending with a rolled final chord and a gentle ritardando.
+An intro leads into the theme and an optional variation with octaves and richer harmony. The piece closes with a rolled chord and a gentle slowdown.
 
 ## Composer
 
 **Compose a new song** (새 곡 작곡하기) asks for a mood, key, major/minor, meter (4/4 or a 3/4 waltz) and length (16 or 32 bars).
 
-- **Moods:** bright, calm, sad, exciting, dreamy, jazzy.
-- **Form:** AB, AA′ or AABA. The first A ends on a half cadence and the last on an authentic cadence.
-- **Harmony:** progressions come from mood-appropriate templates.
-- **Melody:** built from a motif that is repeated, sequenced and varied. Strong beats land on chord tones, motion is mostly stepwise, there are breathing rests between phrases, and the bridge climbs higher.
+Choose a bright, calm, sad, exciting, dreamy or jazzy mood. Each has its own chord progression templates. The composer uses AB, AA′ or AABA form, with a half cadence at the end of the first A and an authentic cadence at the end of the last A.
+
+The composer repeats and varies a melodic motif. It favors chord tones on strong beats, stepwise motion and rests between phrases. The bridge climbs into a higher register.
 
 The composed song is arranged right away with the current band style or piano genre. **Compose again with the same settings** (같은 설정으로 다시 작곡) under the title writes another one.
 
 ## Audio to MIDI
 
-WAV, MP3 and other audio files are transcribed in the browser with Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch-ts) model (TensorFlow.js). The steps:
+WAV, MP3 and other audio files are transcribed in the browser with Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch-ts) model (TensorFlow.js). A dedicated worker runs the model.
 
 1. The audio is resampled to 22 kHz mono.
 2. Basic Pitch detects polyphonic notes.
 3. The tempo and the first downbeat are estimated from the note onsets.
 4. The notes are passed to the same analyzer used for MIDI files.
 
-Recordings of a single instrument or a clear lead line work best. Full band mixes give a rougher result. The limit is 10 minutes per file.
+Recordings of a single instrument or a clear lead line work best. Full band mixes give a rougher result. Use a recording between 2 seconds and 10 minutes long. Browser codec support varies.
+
+Analysis starts in 4/4. Open **오디오 박자 보정** to set the original BPM, first downbeat in milliseconds and meter (3/4 or 4/4). **원본 다시 분석** rebuilds the song from the original note detection times. This replaces song edits, so use it before editing or use **실행 취소** to recover the previous version.
 
 ## Instrument sets
 
 | Set | What it uses |
 | --- | --- |
 | Studio (스튜디오, default) | Salamander Grand Piano + Musyng Kite for Rhodes, clavinet, nylon guitar and basses + real VCSL cymbals, hi-hats and snare |
+| MusyngKite 정밀 | A separate Musyng Kite sample for each semitone in the supported instrument ranges. Larger download. |
 | MusyngKite | All instruments from the Musyng Kite General MIDI soundfont + VCSL drums |
 | FluidR3 | All instruments from FluidR3 GM + VCSL drums |
 | FatBoy | All instruments from FatBoy + VCSL drums |
-| Light (가벼운 소리) | Salamander piano; everything else synthesized (fastest to load) |
+| Light (가벼운 소리) | Salamander piano and synthesized backing instruments for a smaller download |
 
 The kick drum, brushes and lo-fi vinyl noise are always synthesized. Samples are loaded per instrument the first time a style needs them.
 
 ## Equalizer
 
-Six bands: low shelf, four peaking bands and a high shelf. A live spectrum analyser runs behind the response curve.
+A low shelf, four peaking bands and a high shelf shape the sound. The live spectrum appears behind the response curve.
 
-- **Mouse:** drag a handle to change frequency and gain, scroll over it to change its width (Q), and double-click it to reset.
-- **Keyboard:** arrow keys pick a band and change its gain; Shift + arrows change its frequency.
-- **Presets:** flat, jazz club, warm, bright, bass boost, melody focus, space, old radio. There is also a bypass switch.
+- Drag a handle to change frequency and gain, scroll over it to change its width (Q), and double-click it to reset.
+- Use the arrow keys to select a band and change its gain. Shift + arrows change its frequency.
+- Choose a preset such as warm, bright or melody focus. Use bypass to compare with the unfiltered sound.
 
 The equalizer applies to playback and to WAV/MP3 exports. Your instrument set and equalizer are remembered in your browser.
 
@@ -123,38 +132,34 @@ The equalizer applies to playback and to WAV/MP3 exports. Your instrument set an
 
 | Setting | What it does |
 | --- | --- |
-| Swing (스윙) | How late the off-beats land. Jazz styles swing 8th notes; R&B, lo-fi and funk swing 16th notes. 8th-note swing flattens automatically at fast tempos. |
+| Melody preservation (선율 보존) | Reduce ornaments and keep the theme closer to the detected melody |
+| Timing preservation (선율 타이밍 보존) | Move melody attacks back toward their original timing before grid snapping |
+| Humanization (연주 미세 변화) | Adjust small performance variations |
+| Accompaniment density (반주 밀도) | Thin out comping or left-hand patterns while keeping the melody |
+| Swing (스윙) | How late the off-beats land. Jazz styles swing 8th notes. R&B, lo-fi and funk swing 16th notes. 8th-note swing flattens automatically at fast tempos. |
 | Improvisation (즉흥 정도) | How many ornaments, anticipations and fills go into the theme, and how dense the solo is |
 | Tempo (템포) | Starts at the original tempo fitted to the style's range |
 | Harmony (화성) | **7th chords** / **Tensions** (9, 11, 13, b9…) / **Reharmonization** (added ii–V's, tritone substitutes, tonic substitutes) |
 | Form (구성) | **Theme only** or **Theme + solo** (band) / **Theme + variation** (piano). Songs over 40 bars return with only the last 8 bars of the theme. |
-| Bass (베이스) | Band swing only: **Auto** (two-feel, then walking) / **Walking** / **Two-feel** |
+| Bass (베이스) | Band swing offers **Auto** (two-feel, then walking) / **Walking** / **Two-feel** |
 
 ## How the analysis works
 
-1. **Melody** (`js/analyze.js`):
-   - Notes are snapped to a 16th or triplet grid. Odd bars such as an inserted 2/4 or 6/4 are padded so downbeats stay aligned.
-   - The tempo used is the one held longest.
-   - Each track gets a melody score based on:
-     - how much of the song it plays in
-     - whether it plays single notes
-     - whether it sits in singing range
-     - note density
-     - instrument (voice, sax, flute and lead synths score higher; bass and pads score lower)
-     - track name ("Lead vocal" or "Main" score higher; "Backing", "Rhythm" or "Base" score lower)
-   - Gaps of more than 2 bars in the chosen track are filled from the next-best track.
-2. **Key and chords**: the key comes from Krumhansl–Kessler profiles, and the chords for each half bar from a Viterbi pass.
-3. **Arrangement** (`js/arrange.js`, `js/piano.js`): chords are recolored for the style. Substitutions are only used where they don't clash with the melody. The theme is ornamented, and parts are written from style pattern tables (`js/styles.js`) or piano textures. Swing and slight humanizing are applied at the end.
+1. The analyzer aligns notes to the nearest sixteenth or triplet. It pads short or long bars in mixed-meter songs to keep later downbeats aligned. It uses the tempo held for the longest elapsed time.
+2. It ranks melody candidates by coverage, single-note playing, register, density, instrument and track name. Names such as "Lead vocal" and "Main" score higher. Bass and backing parts score lower. The next-best track can fill gaps longer than two bars.
+3. Krumhansl–Kessler profiles estimate the key. A Viterbi pass selects chords at half-bar intervals.
+4. The arranger colors the chords for the style, checks substitutions against the melody and applies locked chords. It writes the theme and backing parts, then applies swing and timing variations.
 
 The same settings and variation number always produce the same arrangement.
 
 ## Limitations
 
-- Melody detection is a guess; if it's wrong, choose the track under **melody track**.
-- Only the melody and chords are kept from the source; the original accompaniment (riffs, bass lines, interludes) is replaced. Songs whose identity is a backing riff will sound quite different.
-- Audio transcription of dense mixes is approximate, and the meter of audio input is assumed to be 4/4.
-- Tempo changes within a song are ignored (the longest-held tempo is used). 3/4 songs get waltz or simplified patterns; other meters are treated as 4/4.
-- Rendering a long song to WAV/MP3 takes a while (roughly 5–20× faster than real time).
+- If melody detection picks the wrong part, choose a track under **멜로디 트랙**.
+- The arranger keeps the melody and chords and replaces the original accompaniment, including riffs, bass lines and interludes. Songs whose identity is a backing riff will sound quite different.
+- Audio transcription of dense mixes is approximate. Meter and downbeat correction cannot recover missing notes.
+- Tempo changes within a song are ignored (the longest-held tempo is used). Bars lasting three quarter notes, including 6/8, use 3/4 patterns. The remaining meters use 4/4.
+- Sources and edited songs are limited to 4,096 bars. A long WAV/MP3 render needs memory for the full stereo buffer. Split very long songs for export.
+- MusicXML simplifies triplets, grace notes and performance timing. Check the score in your notation editor before printing.
 
 ## Credits and licenses
 
@@ -171,6 +176,24 @@ The same settings and variation number always produce the same arrangement.
 
 The same list is in the app under **Sounds and licenses** (사용한 소리와 라이선스) at the bottom of the page.
 
+## Tests
+
+With Node.js 22, run `node --test tests/*.test.cjs`. The suite has no npm dependencies. It checks 1,296 demo and composer combinations across the arrangers, a 160,000-note input, timing, editing, project validation and exports.
+
+For the optional browser test, start `python3 serve.py 8765` and run the following in a second terminal. This example installs Playwright and the browsers in a temporary directory.
+
+```bash
+test_dir=$(mktemp -d)
+npm install --prefix "$test_dir" --no-save playwright
+export NODE_PATH="$test_dir/node_modules"
+export PLAYWRIGHT_BROWSERS_PATH="$test_dir/browsers"
+"$NODE_PATH/.bin/playwright" install chromium webkit
+node tests/browser.cjs
+MUSICGEN_BROWSER=webkit node tests/browser.cjs
+```
+
+Set `MUSICGEN_URL` for a different local address. The browser test blocks external requests and checks the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. Live samples, audio transcription and MP3 encoding require separate online checks.
+
 ## Files
 
 ```
@@ -178,16 +201,28 @@ index.html         Page
 css/style.css      Styles
 js/theory.js       Chord types, scales, key detection, seeded random numbers
 js/styles.js       Band style definitions (patterns, chord colors, instruments, colors)
-js/analyze.js      MIDI → melody, key and chord analysis; tempo fitting
-js/arrange.js      Band arrangement engine
+js/analyze.js      Melody, key, chord and tempo analysis for MIDI
+js/harmony.js      Chord colors, substitutions and scales
+js/rhythm.js       Comping, bass lines and drum patterns
+js/arrange.js      Band form, melodic variation, soloing and performance timing
 js/piano.js        Solo piano arrangement engine and genres
 js/compose.js      Original song composer
-js/transcribe.js   Audio → MIDI (Basic Pitch) with tempo and beat estimation
+js/editor.js       Chord overrides, edit controls and undo history
+js/sections.js     Range and section operations
+js/transcribe.js   Audio decoding, tempo estimation and beat correction
+js/pitch-worker.js Basic Pitch note detection
+js/project.js      Versioned project storage and validation
 js/demos.js        Demo songs
-js/eq.js           Equalizer: bands, presets, response curve, interactive display
-js/player.js       Instrument sets, playback, offline WAV/MP3 rendering, MIDI export
+js/eq.js           Equalizer controls, response curve and spectrum
+js/mixer.js        Per-part controls and solo/mute selection
+js/player.js       Instrument sets, playback and offline audio graph
+js/jobs.js         Isolated audio render jobs and cancellation
+js/encode.js       MIDI, WAV and MP3 writers
+js/score.js        Two-staff MusicXML writer
 js/roll.js         Piano roll, chord chart
 js/app.js          UI wiring
 serve.py, run.sh   Local server
 samples/           Test MIDI files
+tests/             Node and optional browser tests
+vendor/            Bundled Tone.js and MIDI distributions and licenses
 ```
