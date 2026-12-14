@@ -403,9 +403,9 @@
     const bars = Math.max(1, Math.ceil((end - 0.05) / meter));
     if (!Number.isFinite(bars) || bars > 4096) throw new Error('곡이 너무 깁니다. 4,096마디 이하로 나눠 주세요.');
     const { melody, accomp, used, ranking } = splitMelody(notes, input.tracks || [], meter, bars, opts.melodyTrack);
-    const key = detectKey(notes);
-    const all = [...melody, ...accomp];
-    const chords = analyzeChords(all, melody, accomp, key, meter, bars);
+    const chart = input.demoId && JZ.demoChart?.(input.demoId, bars, meter);
+    const key = chart?.key || detectKey(notes);
+    const chords = chart?.chords || analyzeChords([...melody, ...accomp], melody, accomp, key, meter, bars);
 
     return {
       name: input.name,

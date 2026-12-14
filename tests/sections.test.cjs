@@ -34,11 +34,12 @@ test('section reordering and duplication carry pins and a continuous chord timel
 
 test('each mood extends a 3/4 imported melody by exactly eight bars', () => {
   for (const mood of Object.keys(JZ.COMPOSE_MOODS)) {
-    const source = JZ.analyze(JZ.demoInput('greensleeves'));
+    const source = JZ.analyze(JZ.demoInput('river'));
     const result = JZ.extendSong(source, mood, 671);
-    assert.equal(result.bars, 25);
-    assert.equal(JZ.endOf(result.melody), 75);
-    assert.equal(JZ.endOf(result.chords), 75);
+    assert.equal(source.meter, 3);
+    assert.equal(result.bars, source.bars + 8);
+    assert.equal(JZ.endOf(result.melody), result.bars * 3);
+    assert.equal(JZ.endOf(result.chords), result.bars * 3);
     assert.equal(result.melody[0].pitch, source.melody[0].pitch);
     assert.ok(JZ.arrange(result).notes.length);
   }

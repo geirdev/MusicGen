@@ -5,7 +5,7 @@ const { Midi } = require('../vendor/Midi.js');
 global.Midi = Midi;
 
 test('pop rock and reggae export their distinct guitar programs and drum patterns', () => {
-  const s = JZ.analyze(JZ.demoInput('twinkle'));
+  const s = JZ.analyze(JZ.demoInput('fly'));
   for (const [style, program] of [['poprock', 25], ['reggae', 27]]) {
     const a = JZ.arrange(s, { style, form: 'head', swing: 0 });
     const m = new Midi(JZ.exportMidi(a));
@@ -18,7 +18,7 @@ test('pop rock and reggae export their distinct guitar programs and drum pattern
 });
 
 test('dense multisampling has an independent sample cache', () => {
-  const a = JZ.arrangePiano(JZ.analyze(JZ.demoInput('twinkle')));
+  const a = JZ.arrangePiano(JZ.analyze(JZ.demoInput('fly')));
   const p = new JZ.Player();
   p.bankMaps['MusyngKite/acoustic_grand_piano'] = {};
   p.setSoundSet('musyng');

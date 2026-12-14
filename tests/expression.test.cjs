@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const JZ = require('./engine.cjs');
 
 test('full preservation disables theme ornaments and restores source attack deviations', () => {
-  const demo = JZ.demoInput('twinkle');
+  const demo = JZ.demoInput('fly');
   for (const n of demo.notes) if (n.track === 0) n.start += 0.04;
   const song = JZ.analyze(demo);
   const a = JZ.arrange(song, { preserve: 1, rhythm: 1, impro: 1, swing: 1, form: 'head' });
@@ -13,7 +13,7 @@ test('full preservation disables theme ornaments and restores source attack devi
 });
 
 test('sparse accompaniment keeps complete chords and does not alter the melody', () => {
-  const song = JZ.analyze(JZ.demoInput('ode'));
+  const song = JZ.analyze(JZ.demoInput('leaves'));
   for (const run of [JZ.arrange, JZ.arrangePiano]) {
     const dense = run(song, { density: 1, humanize: 0 });
     const sparse = run(song, { density: 0, humanize: 0 });

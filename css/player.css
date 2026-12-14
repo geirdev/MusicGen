@@ -85,6 +85,7 @@ body[data-view="listen"] {
   background: #ffffff06; padding: 12px; border-radius: 12px; border: 1px solid #ffffff16;
 }
 #demo-list canvas { width: 48px; border-radius: 6px; }
+#demo-list span { min-width: 0; text-wrap: balance; line-height: 1.35; }
 #demo-list button:hover { background: #ffffff0d; }
 #demo-list [aria-pressed="true"] { color: var(--accent); background: #f9c56d0a; border-color: #f9c56d80; }
 

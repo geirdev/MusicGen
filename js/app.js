@@ -1050,7 +1050,7 @@
   buildComposer();
   buildCredits();
   setModeTab('band');
-  loadDemo('twinkle');
+  loadDemo(JZ.DEMOS[0].id);
   JZ.createWorkspace(view => {
     if (!$('status').classList.contains('error') && !$('play').disabled) setStatus('');
     refreshView(view);

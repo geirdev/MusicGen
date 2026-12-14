@@ -28,7 +28,7 @@ function verifyPage(arr, first, simple) {
 }
 
 test('each sheet page has complete measures in every style and both meters', () => {
-  for (const id of ['twinkle', 'greensleeves']) {
+  for (const id of ['fly', 'river']) {
     const song = JZ.analyze(JZ.demoInput(id));
     const pieces = [
       ...Object.keys(JZ.STYLES).map(style => JZ.arrange(song, { style })),
@@ -44,7 +44,7 @@ test('each sheet page has complete measures in every style and both meters', () 
 });
 
 test('display options leave the played notes and MusicXML unchanged', () => {
-  const arr = JZ.arrangePiano(JZ.analyze(JZ.demoInput('twinkle')), { pedal: true });
+  const arr = JZ.arrangePiano(JZ.analyze(JZ.demoInput('fly')), { pedal: true });
   const xml = JZ.exportMusicXML(arr);
   const before = structuredClone(arr.notes);
   assert.notEqual(notationPage(arr, 0, 8, 4), notationPage(arr, 0, 8, 4, true));
@@ -53,7 +53,8 @@ test('display options leave the played notes and MusicXML unchanged', () => {
 });
 
 test('score navigation follows the piano slowdown and preserves 6/9 labels', () => {
-  const arr = JZ.arrangePiano(JZ.analyze(JZ.demoInput('twinkle')));
+  const song = JZ.editBar(JZ.analyze(JZ.demoInput('fly')), 0, [{ root: 0, type: '69' }]);
+  const arr = JZ.arrangePiano(song);
   assert.match(notationPage(arr, 0, 8, 4), /6∕9/);
   const last = Math.ceil(arr.score.total / arr.meter) - 1;
   assert.ok(startBeat(arr, last) > last * arr.meter);

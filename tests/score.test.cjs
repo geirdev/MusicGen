@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const JZ = require('./engine.cjs');
 const { Midi } = require('../vendor/Midi.js');
 global.Midi = Midi;
-const song = JZ.analyze(JZ.demoInput('twinkle'));
+const song = JZ.analyze(JZ.demoInput('fly'));
 
 test('the score limits simultaneous keys and span per hand at practice levels', () => {
   for (const genre of Object.keys(JZ.PIANO_GENRES)) {

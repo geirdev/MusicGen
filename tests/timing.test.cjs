@@ -17,10 +17,10 @@ test('a descending monophonic line survives a register change', () => {
 });
 
 test('a single piano track still drops simultaneous accompaniment notes', () => {
-  const demo = JZ.demoInput('twinkle');
-  const n = demo.notes.filter(n => n.track === 0).length;
-  demo.notes.forEach(note => { note.track = 0; });
-  assert.equal(JZ.analyze(demo).melody.length, n);
+  const { Midi } = require('../vendor/Midi.js');
+  const file = require('node:fs').readFileSync(require.resolve('../samples/twinkle_piano_one_track.mid'));
+  const demo = JZ.fromMidi(new Midi(file), 'Piano');
+  assert.equal(JZ.analyze(demo).melody.length, 42);
 });
 
 test('timeline includes a sustained final note', () => {
@@ -39,7 +39,8 @@ test('the longest tempo includes the duration of the last note, in seconds', () 
 });
 
 test('odd length half-time sections have no chord gaps', () => {
-  const song = JZ.rescale(JZ.analyze(JZ.demoInput('greensleeves')), 0.5);
+  const song = JZ.rescale(JZ.analyze(JZ.demoInput('leaves')), 0.5);
+  assert.equal(song.bars, 17);
   const a = JZ.arrange(song, { style: 'rnb', form: 'solo' });
   a.chords.slice(1).forEach((c, i) => assert.equal(c.start, a.chords[i].start + a.chords[i].dur));
 });

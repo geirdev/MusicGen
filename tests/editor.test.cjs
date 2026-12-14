@@ -2,7 +2,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const JZ = require('./engine.cjs');
 
-const song = JZ.analyze(JZ.demoInput('twinkle'));
+// Keep the entire theme in the reprise even when the tempo doubles.
+const song = JZ.compose({ mood: 'jazzy', bars: 16, seed: 27 });
 const pair = [{ root: 6, type: 'm9' }, { root: 5, type: 'dom7' }];
 test('split and merged edits survive arrangement, scaling and rerolls', () => {
   const edited = JZ.editBar(JZ.editBar(song, 0, pair), 1, [pair[0]]);

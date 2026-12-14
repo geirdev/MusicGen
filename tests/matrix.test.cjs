@@ -27,6 +27,23 @@ function checkAll(song, options) {
   }
 }
 
+test('the standards keep their lead lines, keys and complete chord changes', () => {
+  const charts = [
+    ['fly', 32, 4, 0, 'major'], ['leaves', 33, 4, 7, 'minor'],
+    ['river', 34, 3, 0, 'major'], ['love', 36, 4, 0, 'major'],
+  ];
+  assert.deepEqual(JZ.DEMOS.map(d => d.id), charts.map(c => c[0]));
+  for (const [id, bars, meter, tonic, mode] of charts) {
+    const input = JZ.demoInput(id);
+    const song = JZ.analyze(input);
+    assert.deepEqual([song.bars, song.meter, song.key], [bars, meter, { tonic, mode }]);
+    assert.deepEqual(song.melody.map(n => n.pitch), input.notes.filter(n => !n.track).map(n => n.pitch));
+    assert.deepEqual(song.chords, JZ.demoChart(id, bars, meter).chords);
+    assert.equal(JZ.endOf(song.chords), bars * meter);
+    assert.ok(song.chords.every(c => JZ.BASE[c.q]));
+  }
+});
+
 test('all demos, harmonies, forms and styles have reproducible, complete timelines', () => {
   for (const { id } of JZ.DEMOS) {
     const song = JZ.analyze(JZ.demoInput(id));

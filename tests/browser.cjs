@@ -37,7 +37,7 @@ test(engine + ' local import, edits, export and project restore', async t => {
     await page.waitForFunction(n => MusicGen.state.song.name === n, name);
     assert.ok(await page.evaluate(() => MusicGen.state.arr.notes.length > 0));
   }
-  await page.click('[data-id=twinkle]');
+  await page.click('[data-id=fly]');
   await page.click('#to-edit');
   await page.click('#source-bars button:first-child');
   await page.selectOption('#first-root', '6');
@@ -91,7 +91,7 @@ test(engine + ' local import, edits, export and project restore', async t => {
   await page.click('#to-sound');
   await page.click('#mix-reset');
   await page.click('#to-listen');
-  await page.click('[data-id=ode]');
+  await page.click('[data-id=river]');
   await file.setInputFiles({ name: 'roundtrip.musicgen', mimeType: 'application/octet-stream', buffer: project });
   await page.waitForFunction(() => MusicGen.state.mode === 'piano' && !document.getElementById('progress-dialog').open);
   assert.ok(await snapshot() === before, 'reopening changed the arrangement or settings');
