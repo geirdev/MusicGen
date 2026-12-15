@@ -44,7 +44,7 @@
     const sectionAt = makeChordAt(playSections);
     const offset = s => s.kind === 'headout' ? outOffset : 0;
     const sourceBeat = (s, t) => Math.max(0, t - s.start + offset(s));
-    // 새로 생성한 솔로와 인트로도 원곡의 해당 지점에서 쓰던 악기로 연주한다.
+    // 새로 쓴 연주도 원곡의 해당 지점에서 쓰던 악기로 연주한다.
     const voices = tracks.map(() => []);
     for (const line of [song.original, song.backing || []]) {
       for (const n of line) if (n.program != null) voices[n.track]?.push(n);
@@ -75,7 +75,7 @@
       }
     }
 
-    // 재즈 리듬 섹션은 기존 연주자에게 맡긴다. 빈 자리만 새 채널로 보충한다.
+    // 리듬 섹션은 전 구간에 걸쳐 선택한 스타일로 연주한다. 악기와 채널은 원곡에서 가져온다.
     const section = new Map();
     if (mode === 'band') {
       const programs = JZ.partPrograms({ sound });
@@ -88,16 +88,16 @@
       for (const n of rhythm) {
         const i = section.get(n.part);
         if (i == null || n.drum === 'pop') continue;
-        const s = sectionAt(n.start);
-        if (tracks[i].source != null && (s.kind === 'head' || s.kind === 'headout')) continue;
-        play(n, i, s);
+        play(n, i, sectionAt(n.start));
       }
     }
     for (const [i, line] of accompaniment) {
       const part = line[0].part;
+      // 스타일 반주를 맡은 트랙에 원곡 리듬이 겹치지 않게 한다.
+      if (section.get(part) === i) continue;
       const kept = JZ.ARR.thinComp(line, song.meter, song.bars * song.meter, opts);
       for (const s of playSections) {
-        if (s.kind === 'intro' || (s.kind === 'solo' && section.get(part) === i)) continue;
+        if (s.kind === 'intro') continue;
         const from = offset(s), to = from + s.bars * song.meter;
         for (const n of kept) {
           if (n.start < from || n.start >= to) continue;

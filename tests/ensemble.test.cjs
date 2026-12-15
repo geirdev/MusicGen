@@ -176,3 +176,29 @@ test('the two pitch ranges in audio transcription are not a MIDI ensemble', () =
   assert.equal(song.midiTracks, undefined);
   assert.equal(JZ.arrange(song).ensemble, undefined);
 });
+
+test('a 15-part MIDI band plays the selected groove through the theme, reprise and ending', () => {
+  const input = JZ.importMidi(blue, 'Blue Hour');
+  // Keep the original rhythm section and add eleven distinct supporting tracks.
+  for (const [i, program] of [40, 41, 42, 48, 49, 52, 56, 60, 68, 73, 89].entries()) {
+    const track = input.tracks.length;
+    input.tracks.push({ name: JZ.GM_NAMES[program], channel: i < 6 ? i + 3 : i + 4, program, count: 2 });
+    for (const start of [0, 16]) input.notes.push({ track, program, pitch: 52 + i, start, dur: 3, vel: 0.4 });
+  }
+  const song = JZ.analyze(input, { melodyTrack: 0 });
+  for (const [style, form] of [['rnb', 'solo'], ['rnb', 'head'], ['reggae', 'head'], ['swing', 'solo']]) {
+    const { swing, harmony } = JZ.STYLES[style];
+    const opts = { mode: 'band', style, form, swing, harmony, humanize: 0, seed: 7 };
+    const a = JZ.arrange(song, opts);
+    // The same arranger without track assignments provides the exact seeded rhythm to expect.
+    const band = JZ.arrange({ ...song, midiTracks: undefined }, opts);
+    assert.deepEqual(a.tracks.map(identity), input.tracks.map(identity));
+    assert.ok(a.tracks.every(t => t.count));
+    for (const [track, part] of [[1, 'comp'], [2, 'bass'], [3, 'drums']]) {
+      const actual = a.notes.filter(n => n.track === track);
+      const expected = band.notes.filter(n => n.part === part);
+      const line = notes => notes.map(n => [n.start, n.dur, n.pitch]);
+      assert.deepEqual(line(actual), line(expected), style + ' ' + form + ' ' + part);
+    }
+  }
+});
