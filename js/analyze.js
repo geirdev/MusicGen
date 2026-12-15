@@ -49,15 +49,18 @@
     const notes = [];
     const tracks = [];
     midi.tracks.forEach((tr, ti) => {
-      const isDrum = tr.channel === 9 || (tr.instrument && tr.instrument.percussion);
+      const isDrum = tr.channel === 9 || !!tr.instrument?.percussion;
       const program = tr.instrument ? tr.instrument.number : 0;
-      tracks.push({ name: (tr.name || '').trim(), count: tr.notes.length, isDrum, program, instrument: isDrum ? 'Drums' : GM_NAMES[program] || '' });
-      if (isDrum) return;
+      const channel = isDrum ? 9 : tr.channel ?? 0;
+      tracks.push({ name: (tr.name || '').trim(), count: tr.notes.length, channel, isDrum, program,
+        instrument: isDrum ? 'Drums' : GM_NAMES[program] || '' });
       for (const n of tr.notes) {
-        notes.push({ pitch: n.midi, start: n.ticks / ppq, dur: Math.max(n.durationTicks / ppq, 0.05), vel: n.velocity, track: ti });
+        notes.push({ pitch: n.midi, start: n.ticks / ppq, dur: Math.max(1, n.durationTicks) / ppq,
+          vel: n.velocity, track: ti, program: n.program ?? program });
       }
     });
-    return { name, bpm: mainTempo(midi), timeSigs, notes, tracks };
+    const tempos = midi.header.tempos.map(t => ({ beat: t.ticks / ppq, bpm: t.bpm }));
+    return { name, bpm: mainTempo(midi), timeSigs, tempos, notes, tracks };
   }
 
   // 박자표가 중간에 바뀌는 곡(2/4 한 마디, 6/4 구간 등)은 그 마디 뒤에 쉼을 넣어
@@ -390,7 +393,8 @@
   // opts.melodyTrack: 멜로디로 쓸 트랙 번호 (없으면 자동)
   function analyze(input, opts = {}) {
     const meter = mainMeter(input);
-    let notes = input.notes.filter((n) => n.pitch >= 21 && n.pitch <= 108);
+    // 타악기를 원본 연주에는 남기되 조성과 화음, 멜로디 추정에는 넣지 않는다.
+    let notes = input.notes.filter(n => !input.tracks?.[n.track]?.isDrum && n.pitch >= 21 && n.pitch <= 108);
     if (!notes.length) throw new Error('이 MIDI 파일에는 연주할 음표가 없습니다. 드럼만 있는 파일인지 확인해 보세요.');
     notes = quantize(normalizeBars(notes, input.timeSigs, meter));
 
@@ -457,5 +461,5 @@
     return best;
   }
 
-  Object.assign(JZ, { fromMidi, analyze, rescale, fitTempo });
+  Object.assign(JZ, { GM_NAMES, fromMidi, analyze, rescale, fitTempo });
 })(typeof window !== 'undefined' ? window : globalThis);
