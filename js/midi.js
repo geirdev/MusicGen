@@ -41,7 +41,7 @@
     });
     for (const { event: e, index, ticks } of eventsOf(file)) {
       const { channel, noteNumber } = e;
-      const key = channel * 128 + noteNumber;
+      const key = (index * 16 + channel) * 128 + noteNumber;
       const beat = ticks / ppq;
       switch (e.type) {
         case 'setTempo':

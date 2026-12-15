@@ -351,7 +351,9 @@
   const BASS_RANGE = { upright: [31, 52], electric: [28, 46], sub: [28, 43] };
 
   function arrange(song, opts) {
-    const o = { ...DEFAULTS, mode: song.midiTracks ? 'original' : 'band', ...opts };
+    const mode = opts?.mode || (song.midiTracks ? 'original' : 'band');
+    const plain = mode !== 'band' && !opts?.style;
+    const o = { ...DEFAULTS, mode, ...(plain && { style: 'plain', form: 'head', swing: 0, harmony: 'basic' }), ...opts };
     o.tracked = !!song.midiTracks || o.mode !== 'band';
     const S = JZ.ENSEMBLE_STYLES[o.style] || JZ.STYLES.swing;
     const P = JZ.STYLE_PATTERNS;
@@ -383,14 +385,16 @@
     };
 
     // 원곡 편성은 원곡의 첫 마디부터 시작한다.
-    if (o.mode !== 'original' && S.intro === 'vamp') {
+    const full = song.midiTracks && new Set(song.midiTracks.filter(t => !t.isDrum).map(t => t.channel)).size >= 15;
+    const introEnabled = o.mode !== 'original' && !(o.mode === 'orchestra' && full);
+    if (introEnabled && S.intro === 'vamp') {
       // 그루브 스타일: 곡 첫 부분 코드를 반복하며 들어간다
       const ib = meter === 4 ? 2 : 4;
       const vamp = headChords
         .filter((c) => c.start < ib * meter - EPS)
         .map((c) => ({ ...c, dur: Math.min(c.dur, ib * meter - c.start), added: false }));
       addSection('인트로', 'intro', vamp, ib);
-    } else if (o.mode !== 'original') {
+    } else if (introEnabled) {
       const intro = introChords(song.key, meter, level);
       addSection('인트로', 'intro', intro.chords, intro.bars);
     }
@@ -498,6 +502,7 @@
       sound: S.sound,
       fx: o.mode === 'band' ? S.fx || null : null,
       ...(parts.tracks && { tracks: parts.tracks, ensemble: o.mode }),
+      ...(song.midiTracks && { setKey: 'gs' }),
       ...(controls?.length && { controls }),
       bpm,
       meter,

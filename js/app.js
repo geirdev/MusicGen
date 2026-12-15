@@ -173,6 +173,7 @@
     updateComposerAction();
     updateSourceExport();
     if (changeMode) setModeTab(mode, false);
+    else if (mode === 'original' || mode === 'orchestra') buildStylePicker();
     fitTempo();
     syncOutputs();
     readOpts();
@@ -435,6 +436,10 @@
 
   function buildStylePicker() {
     const defs = styles(), cur = activeStyle();
+    const feel = {
+      swing: '가볍게 튕기는 8분음표', ballad: '느긋하고 부드러운 선율', rnb: '16분음표와 당김음',
+      lofi: '느슨한 16분 스윙', funk: '짧고 또렷한 16분음표', reggae: '엇박을 살리는 리듬',
+    };
     const list = $('style-list');
     list.innerHTML = '';
     for (const [key, S] of Object.entries(defs)) {
@@ -446,7 +451,8 @@
       input.value = key;
       input.checked = key === cur;
       label.querySelector('.st-name').textContent = S.name;
-      label.querySelector('.st-blurb').textContent = S.blurb;
+      const fixed = state.mode !== 'piano' && (state.midi || state.mode !== 'band');
+      label.querySelector('.st-blurb').textContent = fixed && feel[key] || S.blurb;
       label.querySelector('.st-tempo').textContent = key === 'plain' ? state.song.bpm + ' BPM' : `${S.tempo[0]}–${S.tempo[1]} BPM`;
       input.addEventListener('change', () => {
         state.opts[styleField()] = key;
@@ -495,6 +501,7 @@
     if (changedTempo) { fitTempo(); syncOutputs(); readOpts(); }
     buildTrackPicker();
     regenerate();
+    selectTarget('arr');
     setStatus('수정한 곡을 편곡에 반영했습니다.');
   });
 

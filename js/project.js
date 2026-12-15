@@ -46,6 +46,27 @@
     }
   }
 
+  // 예전 프로젝트의 네 역할별 지정값은 해당 원곡 트랙 한 곳에만 이어 붙인다.
+  function migrateMidi(data) {
+    const { song, input, voices, mix } = data;
+    if (song.edited) {
+      for (const line of [song.original, song.melody, song.accomp]) {
+        for (const n of line) n.program ??= input.tracks[n.track]?.program;
+      }
+      if (!song.structure && input.tempos) {
+        const source = JZ.analyze(input);
+        song.backing = source.backing.filter(n => n.start < song.bars * song.meter);
+        song.midiControls = source.midiControls;
+      }
+    }
+    const tracks = JZ.ARR.sourceTracks(song, 'band');
+    for (const [part, choice] of Object.entries(voices.band)) {
+      const t = tracks.find(t => t.part === part);
+      if (t || part !== 'melody') voices.ensemble[t?.id || part] = choice;
+    }
+    for (const t of tracks) mix[JZ.mixKey(t)] ??= { ...mix[t.part] };
+  }
+
   function validateSong(song) {
     check(integer(song.bars, 1, 4096) && [3, 4].includes(song.meter));
     const length = song.bars * song.meter;
@@ -133,8 +154,11 @@
       validateNotes(input.notes, 1e8);
       check(Array.isArray(input.tracks) && input.notes.every(n => n.track < input.tracks.length));
       if (source === 'midi') {
-        for (const t of input.tracks) {
+        input.source = 'midi';
+        for (const [i, t] of input.tracks.entries()) {
           check(t && (t.channel == null || integer(t.channel, 0, 15)) && (t.program == null || integer(t.program, 0, 127)));
+          t.channel ??= t.isDrum ? 9 : i % 15 + (i % 15 >= 9 ? 1 : 0);
+          t.program ??= 0;
         }
         for (const t of input.tempos || []) check(between(t.beat, 0, 1e8) && between(t.bpm, 1, 6e7));
         for (const c of input.controls || []) {
@@ -150,16 +174,18 @@
       if (source === 'audio') data.song.grid = data.grid;
       data.song.overrides = data.overrides;
     }
+    const legacy = !data.voices?.ensemble;
     data.voices ??= JZ.defaultVoices();
     validateVoices(data.voices, source === 'midi' ? input.tracks : []);
     validateSong(data.song);
     if (source === 'midi') {
       data.song.midiTracks = input.tracks;
+      if (legacy) migrateMidi(data);
       check(data.song.melodyTracks.every(i => i < input.tracks.length));
       for (const line of [data.song.melody, data.song.accomp, data.song.backing || []]) {
         check(line.every(n => n.program == null || n.track < input.tracks.length));
       }
-    }
+    } else delete data.song.midiTracks;
     data.audio = data.audioFile = null;
     if (source === 'audio') {
       check(file.size > offset);

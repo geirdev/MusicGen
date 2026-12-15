@@ -52,7 +52,7 @@
     const patches = voices.map(events => events.length ? makeChordAt(events.sort((a, b) => a.start - b.start)) : null);
     function play(n, track, s) {
       const t = tracks[track];
-      const preset = n.program == null && patches[track]?.(sourceBeat(s, n.start));
+      const preset = n.program == null ? patches[track]?.(sourceBeat(s, n.start)) : null;
       notes.push({ ...n, track, program: n.program ?? preset?.program ?? t.program, bank: n.bank ?? preset?.bank });
     }
     for (const n of melody) {
@@ -171,5 +171,5 @@
     }
   }
 
-  JZ.ARR.ensemble = ensemble;
+  Object.assign(JZ.ARR, { ensemble, sourceTracks });
 })(typeof window !== 'undefined' ? window : globalThis);

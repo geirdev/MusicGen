@@ -41,7 +41,7 @@
       }
     });
     const tempos = midi.header.tempos.map(t => ({ beat: t.ticks / ppq, bpm: t.bpm }));
-    return { name, bpm: mainTempo(midi), timeSigs, tempos, notes, tracks };
+    return { source: 'midi', name, bpm: mainTempo(midi), timeSigs, tempos, notes, tracks };
   }
 
   // 박자표가 중간에 바뀌는 곡(2/4 한 마디, 6/4 구간 등)은 그 마디 뒤에 쉼을 넣어
@@ -375,8 +375,9 @@
   function analyze(input, opts = {}) {
     const meter = mainMeter(input);
     // 드럼과 피아노 음역 밖의 음도 편곡의 마디 이동을 따라가되 화성 분석에는 쓰지 않는다.
-    const midi = !!input.tempos;
+    const midi = input.source === 'midi' || !!input.tempos;
     const all = quantize(normalizeBars(input.notes, input.timeSigs, meter));
+    if (midi) for (const n of all) n.program ??= input.tracks[n.track].program ?? 0;
     const pitched = n => !input.tracks?.[n.track]?.isDrum && n.pitch >= 21 && n.pitch <= 108;
     let notes = all.filter(pitched);
     if (!notes.length) throw new Error('이 MIDI 파일에는 연주할 음표가 없습니다. 드럼만 있는 파일인지 확인해 보세요.');

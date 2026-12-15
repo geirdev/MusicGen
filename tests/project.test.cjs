@@ -87,3 +87,24 @@ test('preserved MIDI parts and edited percussion survive a project reload', asyn
     await assert.rejects(JZ.readProject(JZ.packProject(s, bytes)), /프로젝트/);
   }
 });
+
+test('older four-part MIDI assignments move to the matching source tracks', async () => {
+  const bytes = require('./midi-fixture.cjs')();
+  const data = { ...snapshot(), source: 'midi', mode: 'band', input: { name: 'Combo' },
+    voices: { sourceSet: 'gs', source: {}, band: { melody: { program: 57 }, bass: { set: 'studio' } }, piano: {} } };
+  data.mix.bass.db = -6;
+  const restored = await JZ.readProject(JZ.packProject(data, bytes));
+  assert.deepEqual(restored.voices.ensemble, { track0: { program: 57 }, track1: { set: 'studio' } });
+  assert.equal(restored.mix.ch4.db, -6);
+  const a = JZ.arrange(restored.song);
+  JZ.syncEnsemble(a, restored.voices);
+  assert.ok(new JZ.Player()._events(a).filter(n => !n.track).every(n => n.voice.program === 57));
+
+  const oldInput = JZ.importMidi(bytes, 'Combo');
+  delete oldInput.source;
+  delete oldInput.tempos;
+  for (const t of oldInput.tracks) delete t.channel;
+  for (const n of oldInput.notes) delete n.program;
+  const old = await JZ.readProject(JZ.packProject({ ...data, input: oldInput }));
+  assert.deepEqual(JZ.arrange(old.song).tracks.map(t => t.program), [65, 33, 32]);
+});

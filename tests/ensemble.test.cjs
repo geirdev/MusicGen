@@ -141,3 +141,38 @@ test('MIDI channel controls follow the section, tempo, kit and newly composed le
   JZ.gm.sustainSamples(notes, a.controls, a.total);
   assert.equal(notes[0].dur, 3);
 });
+
+test('a fully occupied MIDI file keeps every part without a silent orchestral intro', () => {
+  const tracks = Array.from({ length: 16 }, (_, channel) => ({
+    name: channel ? 'Section ' + channel : 'Melody', program: channel + 32, channel, isDrum: channel === 9,
+  }));
+  const notes = tracks.flatMap((t, track) => Array.from({ length: 8 }, (_, start) => ({
+    pitch: track === 9 ? 42 : 76 - track, start, dur: 0.5, vel: 0.7, track, program: t.program,
+  })));
+  const song = JZ.analyze({ name: 'Full', bpm: 120, tracks, notes, tempos: [] }, { melodyTrack: 0 });
+  const a = JZ.arrange(song, { mode: 'orchestra', form: 'head' });
+  assert.equal(a.headStart, 0);
+  assert.ok(a.notes[0].start < 0.05);
+  assert.deepEqual(a.tracks.map(identity), tracks.map(identity));
+  assert.deepEqual(JZ.importMidi(JZ.exportMidi(a), 'Full').tracks.map(identity), tracks.map(identity));
+});
+
+test('overlapping notes on two tracks sharing a channel release on their own tracks', () => {
+  const track = dur => [
+    { deltaTime: 0, type: 'noteOn', channel: 3, noteNumber: 68, velocity: 80 },
+    { deltaTime: dur, type: 'noteOff', channel: 3, noteNumber: 68, velocity: 0 },
+    { deltaTime: 0, type: 'endOfTrack' },
+  ];
+  const bytes = MidiFile.writeMidi({ header: { format: 1, ticksPerBeat: 480 }, tracks: [track(960), track(240)] });
+  const input = JZ.importMidi(Uint8Array.from(bytes), 'Unison');
+  assert.deepEqual(input.notes.map(n => n.dur), [2, 0.5]);
+});
+
+test('the two pitch ranges in audio transcription are not a MIDI ensemble', () => {
+  const input = JZ.demoInput('fly');
+  input.source = 'audio';
+  input.tracks.forEach(t => { t.program = 0; });
+  const song = JZ.analyze(input);
+  assert.equal(song.midiTracks, undefined);
+  assert.equal(JZ.arrange(song).ensemble, undefined);
+});
