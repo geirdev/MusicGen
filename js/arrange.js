@@ -348,14 +348,17 @@
 
   // ---------- 전체 편곡 ----------
 
-  const BASS_RANGE = { upright: [31, 52], electric: [28, 46], sub: [28, 43] };
+  // 베이스 선율의 음역은 패턴에 맞춘다. 실제 악기 배정은 편성과 파트 설정이 결정한다.
+  const BASS_RANGE = { ballad: [31, 52], bossa: [31, 52], lofi: [28, 43] };
 
   function arrange(song, opts) {
     const mode = opts?.mode || (song.midiTracks ? 'original' : 'band');
-    const plain = mode !== 'band' && !opts?.style;
-    const o = { ...DEFAULTS, mode, ...(plain && { style: 'plain', form: 'head', swing: 0, harmony: 'basic' }), ...opts };
+    if (mode === 'piano') return JZ.arrangePiano(song, opts);
+    const style = opts?.style ?? (mode === 'band' ? 'swing' : 'plain');
+    const S = JZ.ENSEMBLE_STYLES[style] || JZ.STYLES.swing;
+    const o = { ...DEFAULTS, mode, style, swing: S.swing, form: S.form, harmony: S.harmony, ...opts };
     o.tracked = !!song.midiTracks || o.mode !== 'band';
-    const S = JZ.ENSEMBLE_STYLES[o.style] || JZ.STYLES.swing;
+    const players = o.tracked ? JZ.ARR.planEnsemble(song, mode) : null;
     const P = JZ.STYLE_PATTERNS;
     const rng = makeRng((o.seed * 7919 + 13) >>> 0);
     const meter = song.meter, N = song.bars;
@@ -384,9 +387,8 @@
       cursor += bars * meter;
     };
 
-    // 원곡 편성은 원곡의 첫 마디부터 시작한다.
-    const full = song.midiTracks && new Set(song.midiTracks.filter(t => !t.isDrum).map(t => t.channel)).size >= 15;
-    const introEnabled = o.mode !== 'original' && !(o.mode === 'orchestra' && full);
+    // 반주할 파트가 없는 독주 MIDI에는 빈 인트로를 붙이지 않는다.
+    const introEnabled = style !== 'plain' && (!players || players.section.size || players.canOrchestrate);
     if (introEnabled && S.intro === 'vamp') {
       // 그루브 스타일: 곡 첫 부분 코드를 반복하며 들어간다
       const ib = meter === 4 ? 2 : 4;
@@ -470,21 +472,21 @@
       const comp = comping(timeline, chordAt, sectionAt, meter, floorIn, finalHit, total, rng, P.COMP[S.comp]);
       const bass = S.bass === 'jazz' || S.bass === 'walk'
         ? bassLine(timeline, meter, feelAt, finalHit, total, rng)
-        : grooveBass(timeline, meter, P.BASS[S.bass], chordAt, finalHit, total, rng, BASS_RANGE[S.sound.bass] || BASS_RANGE.upright);
+        : grooveBass(timeline, meter, P.BASS[S.bass], chordAt, finalHit, total, rng, BASS_RANGE[S.bass] || [28, 46]);
       const drums = S.drums === 'swing'
         ? drumPart(meter, playSections, sectionAt, finalHit, total, rng, S.busy || 1)
         : grooveDrums(meter, P.DRUMS[S.drums], playSections, sectionAt, finalHit, total, rng);
       return [...thinComp(comp, meter, finalHit, o), ...bass, ...drums];
     }
-    const rhythm = o.mode === 'band' ? rhythmSection() : [];
+    const rhythm = style !== 'plain' || mode === 'band' ? rhythmSection() : [];
 
     // 8분 스윙은 템포가 빠를수록 얕아진다
     const r = 0.5 + clamp(o.swing, 0, 1) * 0.25;
     const ratio = S.feel === 0.5 ? 0.5 + (r - 0.5) * clamp((280 - bpm) / 160, 0.35, 1) : r;
     // 리드시트에는 스윙과 미세 타이밍을 입히기 전 선율을 기록한다.
     const score = { total, notes: melody.map(({ part, pitch, start, dur }) => ({ part, pitch, start, dur })) };
-    const parts = o.tracked
-      ? JZ.ARR.ensemble(song, o, { melody, rhythm, playSections, outOffset, timeline, chordAt, sound: S.sound })
+    const parts = players
+      ? JZ.ARR.ensemble(song, o, players, { melody, rhythm, playSections, outOffset, timeline, chordAt })
       : { notes: [...melody, ...rhythm] };
     const notes = applyFeel(parts.notes, ratio, rng, S.feel, o).sort((a, b) => a.start - b.start);
     const controls = parts.controls?.map(c => {
@@ -499,8 +501,8 @@
       name: song.name,
       style: o.style,
       score,
-      sound: S.sound,
-      fx: o.mode === 'band' ? S.fx || null : null,
+      sound: JZ.BAND_SOUND,
+      fx: S.fx || null,
       ...(parts.tracks && { tracks: parts.tracks, ensemble: o.mode }),
       ...(song.midiTracks && { setKey: 'gs' }),
       ...(controls?.length && { controls }),

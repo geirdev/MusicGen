@@ -50,6 +50,7 @@
   const studioDrums = { 35: 'kick', 36: 'kick', 37: 'rim', 38: 'snare', 40: 'snare', 42: 'hat',
     44: 'hat', 46: 'ohat', 49: 'crash', 51: 'ride', 57: 'crash', 59: 'ride' };
   const channels = { melody: 0, comp: 1, bass: 2, drums: 9 };
+  const BAND_SOUND = Object.freeze({ lead: 'piano', comp: 'piano', bass: 'upright' });
   const defaultVoices = () => ({ band: {}, piano: {}, source: {}, ensemble: {}, sourceSet: 'gs' });
 
   // 매번 원곡 설정을 참조한다. 편곡에서 직접 선택한 항목만 원곡 설정보다 우선한다.
@@ -73,7 +74,7 @@
   const extraParts = ['line0', 'line1', 'violin', 'strings', 'cello', 'flute', 'horn', 'harp', 'comp', 'bass', 'drums'];
 
   function partPrograms(arr) {
-    const s = arr.sound || { lead: 'piano', comp: 'piano', bass: 'upright' };
+    const s = arr.sound || BAND_SOUND;
     return arr.piano ? { melody: 0, comp: 0 }
       : { melody: GM_PROGRAM[s.lead], comp: GM_PROGRAM[s.comp], bass: GM_PROGRAM[s.bass], drums: 0 };
   }
@@ -129,6 +130,6 @@
     });
   }
 
-  Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, defaultVoices, partPrograms,
+  Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, BAND_SOUND, defaultVoices, partPrograms,
     bankLabel, assignVoices, syncEnsemble, trackPatch, mixKey, extraParts });
 })(typeof window !== 'undefined' ? window : globalThis);

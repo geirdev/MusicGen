@@ -356,6 +356,6 @@
     return out;
   }
 
-  Object.assign(JZ.ARR, { voicingsFor, chooseVoicing, comping, bassLine, grooveBass, drumPart, grooveDrums });
+  Object.assign(JZ.ARR, { pickPattern, voicingsFor, chooseVoicing, comping, bassLine, grooveBass, drumPart, grooveDrums });
   JZ.GM = GM;
 })(typeof window !== 'undefined' ? window : globalThis);

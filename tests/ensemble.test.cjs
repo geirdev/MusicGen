@@ -177,7 +177,7 @@ test('the two pitch ranges in audio transcription are not a MIDI ensemble', () =
   assert.equal(JZ.arrange(song).ensemble, undefined);
 });
 
-test('a 15-part MIDI band plays the selected groove through the theme, reprise and ending', () => {
+test('the same 15 MIDI parts play the groove through the theme, reprise and ending in every ensemble', () => {
   const input = JZ.importMidi(blue, 'Blue Hour');
   // Keep the original rhythm section and add eleven distinct supporting tracks.
   for (const [i, program] of [40, 41, 42, 48, 49, 52, 56, 60, 68, 73, 89].entries()) {
@@ -189,16 +189,19 @@ test('a 15-part MIDI band plays the selected groove through the theme, reprise a
   for (const [style, form] of [['rnb', 'solo'], ['rnb', 'head'], ['reggae', 'head'], ['swing', 'solo']]) {
     const { swing, harmony } = JZ.STYLES[style];
     const opts = { mode: 'band', style, form, swing, harmony, humanize: 0, seed: 7 };
-    const a = JZ.arrange(song, opts);
-    // The same arranger without track assignments provides the exact seeded rhythm to expect.
+    // Assigning a different ensemble must keep the exact seeded rhythm for existing players.
     const band = JZ.arrange({ ...song, midiTracks: undefined }, opts);
-    assert.deepEqual(a.tracks.map(identity), input.tracks.map(identity));
-    assert.ok(a.tracks.every(t => t.count));
-    for (const [track, part] of [[1, 'comp'], [2, 'bass'], [3, 'drums']]) {
-      const actual = a.notes.filter(n => n.track === track);
-      const expected = band.notes.filter(n => n.part === part);
-      const line = notes => notes.map(n => [n.start, n.dur, n.pitch]);
-      assert.deepEqual(line(actual), line(expected), style + ' ' + form + ' ' + part);
+    const line = notes => notes.map(n => [n.start, n.dur, n.pitch]);
+    for (const mode of ['original', 'band', 'orchestra']) {
+      const a = JZ.arrange(song, { ...opts, mode });
+      assert.deepEqual(a.tracks.slice(0, 15).map(identity), input.tracks.map(identity));
+      assert.equal(a.tracks.length, mode === 'orchestra' ? 16 : 15);
+      assert.ok(a.tracks.every(t => t.count));
+      for (const [track, part] of [[1, 'comp'], [2, 'bass'], [3, 'drums']]) {
+        const actual = a.notes.filter(n => n.track === track);
+        const expected = band.notes.filter(n => n.part === part);
+        assert.deepEqual(line(actual), line(expected), [mode, style, form, part].join(' '));
+      }
     }
   }
 });
@@ -224,4 +227,40 @@ test('R&B follows the active chord track and routes a split kick and snare witho
   }
   assert.deepEqual(events(a.notes.filter(n => n.part === 'drums')), events(band.notes.filter(n => n.part === 'drums')));
   assert.deepEqual(programs(a, 1), [26]);
+});
+
+test('the rhythm reaches a single piano track and a drum-free orchestra without adding a kit', () => {
+  const song = JZ.analyze(JZ.demoInput('fly'));
+  const opts = { style: 'rnb', form: 'head', humanize: 0, swing: 0, seed: 12 };
+  const band = JZ.arrange(song, { ...opts, mode: 'band' });
+  const orch = JZ.arrange(song, { ...opts, mode: 'orchestra' });
+  const original = JZ.arrange(song, { ...opts, mode: 'original' });
+  const onsets = notes => notes.map(n => n.start);
+  const expected = part => onsets(band.notes.filter(n => n.part === part));
+  assert.deepEqual(orch.tracks.map(t => t.program), [40, 48, 42, 73, 60, 46]);
+  assert.deepEqual(onsets(orch.notes.filter(n => n.track === 1)), expected('comp'));
+  assert.deepEqual(onsets(orch.notes.filter(n => n.track === 2)), expected('bass'));
+  assert.deepEqual(onsets(original.notes.filter(n => n.track === 1)),
+    onsets(band.notes.filter(n => ['comp', 'bass'].includes(n.part))));
+  const midi = require('node:fs').readFileSync(require.resolve('../samples/twinkle_piano_one_track.mid'));
+  const single = JZ.analyze(JZ.importMidi(midi, 'Piano'));
+  const a = JZ.arrange(single, { ...opts, mode: 'original' });
+  assert.equal(a.tracks.length, 1);
+  assert.ok(a.notes.every(n => n.track === 0 && n.part !== 'drums'));
+  assert.ok(a.notes.some(n => n.part === 'bass' && n.start % 1 === 0.75));
+});
+
+test('supplementary instruments stay fixed across styles and a lone melody has no empty introduction', () => {
+  const input = JZ.importMidi(blue, 'Solo');
+  input.tracks = input.tracks.slice(0, 1);
+  input.notes = input.notes.filter(n => !n.track);
+  const s = JZ.analyze(input);
+  for (const style of Object.keys(JZ.ENSEMBLE_STYLES)) {
+    const solo = JZ.arrange(s, { mode: 'original', style });
+    assert.equal(solo.tracks.length, 1);
+    assert.equal(solo.headStart, 0);
+    const band = JZ.arrange(s, { mode: 'band', style });
+    assert.deepEqual(band.tracks.map(t => t.program), [66, 0, 32, 32]);
+    assert.ok(band.tracks.every(t => t.count));
+  }
 });

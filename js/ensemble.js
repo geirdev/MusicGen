@@ -49,10 +49,8 @@
     return nearestChordTone(n.pitch, after, n.pitch - 5, n.pitch + 5);
   }
 
-  function ensemble(song, opts, { melody, rhythm, playSections, outOffset, timeline, chordAt, sound }) {
-    const { mode } = opts;
+  function planEnsemble(song, mode) {
     const tracks = sourceTracks(song, mode);
-    const notes = [];
     const channels = new Set(tracks.map(t => t.channel));
     function add(id, name, part, program) {
       let channel = part === 'drums' ? 9 : 0;
@@ -61,7 +59,40 @@
       channels.add(channel);
       return tracks.push({ id, name, part, channel, program, isDrum: part === 'drums' }) - 1;
     }
-    const lead = tracks.length ? leadOf(song) : add('violin', '바이올린', 'melody', 40);
+    const lead = song.midiTracks ? leadOf(song) : mode === 'original' ? 0 : add('violin', '바이올린', 'melody', 40);
+    // 원곡의 다른 성부, 같은 트랙의 내성, 여럿으로 나뉜 드럼을 각각 유지한다.
+    const accompaniment = new Map();
+    if (song.midiTracks || mode === 'original') {
+      for (const n of [...song.accomp, ...(song.backing || [])]) {
+        let i = song.midiTracks ? n.track : 1;
+        if (song.midiTracks && n.program == null) {
+          const comp = tracks.findIndex(t => t.part === 'comp');
+          i = comp < 0 ? lead : comp;
+        }
+        if (!accompaniment.has(i)) accompaniment.set(i, []);
+        accompaniment.get(i).push({ ...n, track: i, part: tracks[i].part === 'melody' ? 'comp' : tracks[i].part });
+      }
+    }
+
+    // 연주 스타일과 관계없이 파트를 먼저 확정한다. 짧은 필인보다 자주 연주하는 반주 트랙을 우선한다.
+    const activity = i => accompaniment.get(i)?.length ?? 0;
+    const candidates = tracks.map((_, i) => i).sort((a, b) => activity(b) - activity(a));
+    const section = new Map();
+    const programs = JZ.partPrograms({ sound: JZ.BAND_SOUND });
+    for (const [part, name] of [['comp', '컴핑'], ['bass', '베이스'], ['drums', '드럼']]) {
+      let i = candidates.find(i => tracks[i].part === part && (part !== 'comp' || chordPlayer(tracks[i].program)));
+      if (i == null && mode === 'band') i = add(part, name, part, part === 'drums' ? 32 : programs[part]);
+      // 원곡의 한 트랙에 양손이 함께 들어 있다면 같은 건반으로 반주한다.
+      if (i == null && part === 'comp' && activity(lead) && chordPlayer(tracks[lead].program)) i = lead;
+      if (i != null) section.set(part, i);
+    }
+    const canOrchestrate = mode === 'orchestra' && channels.size - Number(channels.has(9)) < 15;
+    return { tracks, lead, accompaniment, section, add, canOrchestrate };
+  }
+
+  function ensemble(song, opts, players, { melody, rhythm, playSections, outOffset, timeline, chordAt }) {
+    const { tracks, lead, accompaniment, section, add } = players;
+    const notes = [];
     const sectionAt = makeChordAt(playSections);
     const offset = s => s.kind === 'headout' ? outOffset : 0;
     const sourceBeat = (s, t) => Math.max(0, t - s.start + offset(s));
@@ -81,42 +112,21 @@
       play(n, track, sectionAt(n.start));
     }
 
-    // 원곡의 다른 성부, 같은 트랙의 내성, 여럿으로 나뉜 드럼을 각각 유지한다.
-    const before = makeChordAt(song.chords);
-    const accompaniment = new Map();
-    if (song.midiTracks || mode === 'original') {
-      for (const n of [...song.accomp, ...(song.backing || [])]) {
-        let i = n.track;
-        if (song.midiTracks && n.program == null) {
-          const comp = tracks.findIndex(t => t.part === 'comp');
-          i = comp < 0 ? lead : comp;
-        }
-        if (!accompaniment.has(i)) accompaniment.set(i, []);
-        accompaniment.get(i).push({ ...n, track: i, part: tracks[i].part === 'melody' ? 'comp' : tracks[i].part });
-      }
-    }
-
-    // 리듬 섹션은 전 구간에 걸쳐 선택한 스타일로 연주한다. 악기와 채널은 원곡에서 가져온다.
+    // 기본 연주는 기존 반주를 살리고, 스타일을 고르면 같은 악기가 전 구간의 새 패턴을 연주한다.
     const arranged = new Set();
-    if (mode === 'band') {
-      const section = new Map();
-      const programs = JZ.partPrograms({ sound });
-      // 파일 앞쪽의 짧은 필인보다 실제로 자주 연주하는 반주 트랙을 우선한다.
-      const activity = i => accompaniment.get(i)?.length ?? 0;
-      const candidates = tracks.map((_, i) => i).sort((a, b) => activity(b) - activity(a));
-      for (const [part, name] of [['comp', '컴핑'], ['bass', '베이스'], ['drums', '드럼']]) {
-        const index = candidates.find(i => tracks[i].part === part && (part !== 'comp' || chordPlayer(tracks[i].program)));
-        const i = index ?? add(part, name, part, part === 'drums' ? 32 : programs[part]);
-        if (i != null) section.set(part, i);
+    const drumTrack = splitKit(accompaniment);
+    for (const n of rhythm) {
+      let i = n.part === 'drums' ? drumTrack(n.pitch) ?? section.get('drums') : section.get(n.part);
+      // 피아노 반주 하나뿐인 편성은 저음과 화음을 한 트랙에 담는다.
+      if (i == null && n.part === 'bass' && opts.mode === 'original') {
+        const comp = section.get('comp');
+        if (tracks[comp]?.program < 8) i = comp;
       }
-      const drumTrack = splitKit(accompaniment);
-      for (const n of rhythm) {
-        const i = n.part === 'drums' ? drumTrack(n.pitch) ?? section.get('drums') : section.get(n.part);
-        if (i == null || n.drum === 'pop') continue;
-        arranged.add(i);
-        play(n, i, sectionAt(n.start));
-      }
+      if (i == null || n.drum === 'pop' || (opts.style === 'plain' && tracks[i].source != null)) continue;
+      arranged.add(i);
+      play(n, i, sectionAt(n.start));
     }
+    const before = makeChordAt(song.chords);
     for (const [i, line] of accompaniment) {
       const part = line[0].part;
       // 스타일 반주를 맡은 트랙에 원곡 리듬이 겹치지 않게 한다.
@@ -133,7 +143,7 @@
         }
       }
     }
-    if (mode === 'orchestra') orchestrate(add, notes, timeline, song.meter, opts);
+    if (players.canOrchestrate) orchestrate(add, notes, timeline, song.meter, opts, rhythm, chordAt);
     const counts = new Map();
     for (const n of notes) counts.set(n.track, (counts.get(n.track) || 0) + 1);
     tracks.forEach((t, i) => { t.count = counts.get(i) || 0; });
@@ -151,7 +161,7 @@
   }
 
   // 현은 가까운 전위로 이어 주고, 저음은 근음과 5도, 관악기는 악구의 끝에 응답한다.
-  function orchestrate(add, notes, chords, meter, opts) {
+  function orchestrate(add, notes, chords, meter, opts, rhythm, chordAt) {
     const strings = add('strings', '현악 합주', 'comp', 48);
     const cello = add('cello', '첼로', 'bass', 42);
     const flute = add('flute', '플루트', 'comp', 73);
@@ -162,6 +172,18 @@
     }
     const near = (pitch, pc) => pitch + mod12(pc - pitch + 6) - 6;
     const density = opts.density ?? 1;
+    // 현악 합주와 첼로가 화음과 베이스의 리듬을 맡고 하프가 강세를 화음으로 짚는다.
+    for (const n of rhythm) {
+      const { pitch, start, dur, vel } = n;
+      if (n.part === 'comp') emit(strings, pitch, start, dur, vel * 0.7);
+      else if (n.part === 'bass') emit(cello, pitch < 36 ? pitch + 12 : pitch, start, dur, vel * 0.64);
+      else if (['kick', 'snare', 'rim'].includes(n.drum)) {
+        const c = chordAt(start);
+        const tone = n.drum === 'kick' ? 0 : JZ.TYPES[c.type].tones[2];
+        emit(harp, near(n.drum === 'kick' ? 60 : 71, c.root + tone), start,
+          Math.min(0.8, c.start + c.dur - start), vel * (0.3 + 0.25 * density));
+      }
+    }
     let previous = [53, 60, 67];
     for (const c of chords) {
       const { start, dur, root } = c;
@@ -169,6 +191,13 @@
       const bar = Math.floor(start / meter);
       const swell = 0.75 + 0.25 * Math.sin(Math.PI * (bar % 4) / 4);
       const triad = tones.slice(0, 3).map(iv => root + iv);
+      if (bar % 4 === 0 || c === chords.at(-1)) emit(horn, near(56, triad[1]), start, dur * 0.84, 0.36);
+      if (bar % 2 || c.kind === 'intro') {
+        const t = start + dur * 0.5;
+        emit(flute, near(77, triad[2]), t, dur * 0.23, 0.39);
+        emit(flute, near(75, triad[1]), t + dur * 0.25, dur * 0.24, 0.34);
+      }
+      if (rhythm.length) continue;
       // 세 전위 중 직전 화음에서 총 이동 거리가 가장 작은 보이싱을 고른다.
       let best, cost = Infinity;
       for (let k = 0; k < 3; k++) {
@@ -184,12 +213,6 @@
       const step = dur >= 3 && density > 0.4 ? dur / 2 : dur;
       emit(cello, near(43, root), start, step * 0.9, 0.49 * swell);
       if (step < dur) emit(cello, near(47, triad[2]), start + step, step * 0.84, 0.38);
-      if (bar % 4 === 0 || c === chords.at(-1)) emit(horn, near(56, triad[1]), start, dur * 0.84, 0.36);
-      if (bar % 2 || c.kind === 'intro') {
-        const t = start + dur * 0.5;
-        emit(flute, near(77, triad[2]), t, dur * 0.23, 0.39);
-        emit(flute, near(75, triad[1]), t + dur * 0.25, dur * 0.24, 0.34);
-      }
       const arp = [previous[0], previous[1], previous[2], previous[1] + 12];
       for (let j = 0; j < 1 + Math.round(density * 3) && j * 0.5 < dur; j++) {
         emit(harp, arp[j], start + j * 0.5, Math.min(1.4, dur - j * 0.5), 0.39 * swell);
@@ -197,5 +220,5 @@
     }
   }
 
-  Object.assign(JZ.ARR, { ensemble, sourceTracks });
+  Object.assign(JZ.ARR, { ensemble, planEnsemble, sourceTracks });
 })(typeof window !== 'undefined' ? window : globalThis);

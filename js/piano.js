@@ -101,6 +101,12 @@
     },
   };
 
+  // 자동 주법은 연주 스타일에 맞는 피아노 보이싱을 쓴다. 직접 고른 주법은 양손 배치와 장식만 바꾼다.
+  const AUTO_TECHNIQUE = {
+    plain: 'popballad', swing: 'swing', bebop: 'swing', ballad: 'jazzballad', bossa: 'bossa',
+    rnb: 'rnb', lofi: 'rnb', funk: 'rnb', poprock: 'popballad', reggae: 'bossa',
+  };
+
   // ---------- 화성 ----------
 
   function thirdOf(T) { return T.tones.includes(4) ? 4 : T.tones.includes(3) ? 3 : T.tones.includes(5) ? 5 : 4; }
@@ -371,6 +377,26 @@
     };
 
     const PATTERNS = {
+      // 왼손 하나로 저음과 컴핑을 번갈아 친다. 합주와 같은 엇박·당김음과 음 길이를 쓴다.
+      groove({ ch, t0, len }) {
+        const spec = JZ.STYLE_PATTERNS.COMP[G.comp];
+        const patterns = len >= 4 ? spec.full4 : len >= 3 ? spec.full3 : spec.half4;
+        const { hits } = JZ.ARR.pickPattern(patterns, null, rng);
+        const bass = bassOf(ch.root, 36, 47);
+        const top = lhTop(t0, t0 + len);
+        const chord = closeChord(ch, prevChord, 46, top, 3) || closeChord(ch, null, 42, top, 2);
+        const off = hits.filter(([x]) => x > 0 && x < len);
+        // 길게 누르는 로파이 화음은 저음에 이어 16분음표 뒷박에 놓는다.
+        if (!off.length && len > 1) off.push([0.75, len - 0.8]);
+        add(bass, t0, Math.min(len, off[0]?.[0] ?? len) - 0.05, 0.48);
+        if (!chord) return;
+        prevChord = chord;
+        for (const [x, d] of off) {
+          const dur = Math.min(d, len - x - 0.03);
+          if (x === 2) add(bass + fifthOf(TYPES[ch.type]), t0 + x, dur, 0.41);
+          else for (const p of chord) add(p, t0 + x, dur, spec.vel * 0.78);
+        }
+      },
       popballad(seg) {
         const T = TYPES[seg.ch.type];
         const t3 = thirdOf(T), t5 = fifthOf(T), t7 = seventhOf(T);
@@ -469,7 +495,7 @@
       },
       swing(seg) {
         const { ch, t0, len } = seg;
-        if (ch.kind === 'solo') {
+        if (G.bass === 'walk' || ch.kind === 'solo') {
           // 변주: 4분음표 워킹 베이스 (근음 → 음계로 걸어서 → 다음 근음에 반음으로 붙는다)
           const next = chordAt(t0 + len + EPS);
           const n = Math.max(1, Math.round(len));
@@ -639,18 +665,23 @@
 
   // ---------- 전체 편곡 ----------
 
-  const DEFAULTS = { difficulty: 'advanced', handSpan: 0, pedal: false, genre: 'popballad', impro: 0.5, harmony: null, form: null, swing: null, tempo: null, seed: 1 };
+  const DEFAULTS = { difficulty: 'advanced', handSpan: 0, pedal: false, impro: 0.5, harmony: null, form: null, swing: null, tempo: null, seed: 1 };
 
   function arrangePiano(song, opts) {
     const A = JZ.ARR;
     const o = { ...DEFAULTS, ...opts };
     const easy = o.difficulty === 'beginner';
     if (easy) o.impro = 0;
-    const genre = GENRES[o.genre] ? o.genre : 'popballad';
-    const G = GENRES[genre];
-    const harmony = o.harmony || G.harmony;
-    const form = o.form || G.form;
-    const swing = o.swing ?? G.swing;
+    const technique = o.pianoTechnique ?? o.genre;
+    const automatic = !Object.hasOwn(GENRES, technique);
+    const genre = automatic ? AUTO_TECHNIQUE[o.style] || 'popballad' : technique;
+    const S = JZ.STYLES[o.style];
+    const G = { ...GENRES[genre], ...S };
+    if (automatic && ['lofi', 'funk', 'poprock', 'reggae'].includes(o.style)) G.lh = 'groove';
+    const defaults = JZ.ENSEMBLE_STYLES[o.style] || G;
+    const harmony = o.harmony || defaults.harmony;
+    const form = o.form || defaults.form;
+    const swing = o.swing ?? defaults.swing;
     const rng = makeRng((o.seed * 7919 + 101) >>> 0);
     const meter = song.meter, N = song.bars;
     const level = { basic: 0, tension: 1, reharm: 2 }[harmony] ?? 1;
@@ -814,13 +845,13 @@
 
     return {
       name: song.name,
-      style: genre,
+      style: o.style || genre,
       genre,
       piano: true,
       score,
       pedal: o.pedal ? pedalChanges(chords, meter) : [],
       sound: { lead: 'piano', comp: 'piano', bass: 'piano' },
-      fx: null,
+      fx: S?.fx || null,
       bpm,
       meter,
       total,

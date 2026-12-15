@@ -1,4 +1,4 @@
-// 편곡 스타일 정의: 템포·필·화성 색깔·멜로디 꾸밈·반주/베이스/드럼 패턴·악기.
+// 편곡 스타일 정의: 템포·필·화성 색깔·멜로디 꾸밈·반주/베이스/드럼 패턴.
 // 패턴의 위치는 마디 안의 박(곧은 박자 기준), 스윙은 나중에 한꺼번에 입힌다.
 (function (root) {
   const JZ = (root.JZ = root.JZ || {});
@@ -261,11 +261,10 @@
   const STYLES = {
     swing: {
       palette: { sleeve: '#17305A', deep: '#10213F', accent: '#F0B429', bass: '#EC6B4F' },
-      name: '스윙', blurb: '미디엄 스윙 트리오', tempo: [96, 184], swing: 0.6, feel: 0.5, harmony: 'tension', form: 'solo',
+      name: '스윙', blurb: '가볍게 튕기는 8분음표', tempo: [96, 184], swing: 0.6, feel: 0.5, harmony: 'tension', form: 'solo',
       intro: 'turnaround', comp: 'swing', bass: 'jazz', drums: 'swing', busy: 1,
       orn: JAZZ_ORN,
       solo: {},
-      sound: { lead: 'piano', comp: 'piano', bass: 'upright' },
     },
     bebop: {
       palette: { sleeve: '#6E1E1A', deep: '#4A1210', accent: '#86D3E3', bass: '#F2A65A' },
@@ -277,11 +276,10 @@
       },
       orn: { ...JAZZ_ORN, antic: 0.3, enclose: 0.32, approach: 0.4, fill: 0.75, turn: 0.12, respond: 0.6 },
       solo: { weights: { eighths: 6, triplet: 1.6, run: 2, enclose: 1.6, quarter: 0.6, syncop: 0.5 }, rest: 0.6 },
-      sound: { lead: 'piano', comp: 'piano', bass: 'upright' },
     },
     ballad: {
       palette: { sleeve: '#2B2440', deep: '#1C1730', accent: '#E9A6BA', bass: '#9DD3C8' },
-      name: '발라드', blurb: '느린 템포, 브러시', tempo: [54, 76], swing: 0.45, feel: 0.5, harmony: 'tension', form: 'head',
+      name: '발라드', blurb: '느긋하고 부드러운 선율', tempo: [54, 76], swing: 0.45, feel: 0.5, harmony: 'tension', form: 'head',
       intro: 'turnaround', comp: 'ballad', bass: 'ballad', drums: 'ballad',
       color: {
         maj: [['maj9', '69'], [0.6, 0.4]],
@@ -290,7 +288,6 @@
       },
       orn: { ...JAZZ_ORN, antic: 0.14, delay: 0.2, approach: 0.18, blue: 0.18, fill: 0.7, turn: 0.14, respond: 0.7 },
       solo: { weights: { eighths: 2, quarter: 2.4, syncop: 1.6, arp: 2.2, triplet: 0.8 }, rest: 1.4 },
-      sound: { lead: 'piano', comp: 'piano', bass: 'upright' },
     },
     bossa: {
       palette: { sleeve: '#0F4D3F', deep: '#09362C', accent: '#F3C744', bass: '#F08A5D' },
@@ -304,12 +301,11 @@
       },
       orn: { ...JAZZ_ORN, antic: 0.5, delay: 0.05, enclose: 0.05, approach: 0.1, blue: 0, fill: 0.3, turn: 0, respond: 0.3 },
       solo: { weights: { triplet: 0, eighths: 4, quarter: 1.6, syncop: 1.4 }, noBlue: true },
-      sound: { lead: 'piano', comp: 'nylon', bass: 'upright' },
     },
     rnb: {
       halfTime: true,
       palette: { sleeve: '#3B1E4F', deep: '#261238', accent: '#E8B86F', bass: '#F07C8C' },
-      name: 'R&B', blurb: '로즈 피아노, 백비트', tempo: [70, 98], swing: 0.18, feel: 0.25, harmony: 'tension', form: 'solo',
+      name: 'R&B', blurb: '16분음표와 당김음', tempo: [70, 98], swing: 0.18, feel: 0.25, harmony: 'tension', form: 'solo',
       intro: 'vamp', comp: 'rnb', bass: 'rnb', drums: 'rnb',
       color: {
         maj: [['maj9', 'add9', '69'], [0.5, 0.25, 0.25]],
@@ -320,12 +316,11 @@
       },
       orn: { ...JAZZ_ORN, antic: 0.4, antUnit: 0.25, enclose: 0.06, approach: 0.12, blue: 0.45, fill: 0.6, fillUnit: 0.25, turn: 0.1, respond: 0.4, penta: true },
       solo: { weights: { run16: 2.4, eighths: 2, triplet: 0.6, quarter: 1.4, syncop: 1.4, enclose: 0.3 }, penta: true, rest: 1.2 },
-      sound: { lead: 'rhodes', comp: 'rhodes', bass: 'electric' },
     },
     lofi: {
       halfTime: true,
       palette: { sleeve: '#2E4756', deep: '#20343F', accent: '#F2AE86', bass: '#C9B8F0' },
-      name: '로파이', blurb: '느슨한 붐뱁, 먼지 낀 소리', tempo: [68, 90], swing: 0.55, feel: 0.25, harmony: 'tension', form: 'head',
+      name: '로파이', blurb: '느슨한 16분 스윙', tempo: [68, 90], swing: 0.55, feel: 0.25, harmony: 'tension', form: 'head',
       intro: 'vamp', comp: 'lofi', bass: 'lofi', drums: 'lofi',
       color: {
         maj: [['maj9', 'maj7'], [0.6, 0.4]],
@@ -336,13 +331,12 @@
       },
       orn: { ...JAZZ_ORN, antic: 0.25, antUnit: 0.25, delay: 0.15, enclose: 0.04, approach: 0.1, blue: 0.2, fill: 0.25, fillUnit: 0.25, turn: 0.04, respond: 0.25, penta: true },
       solo: { weights: { run16: 1, eighths: 1.6, quarter: 2, syncop: 1.8, triplet: 0.3, enclose: 0.2 }, penta: true, rest: 1.8 },
-      sound: { lead: 'rhodes', comp: 'rhodes', bass: 'sub' },
       fx: { lowpass: 2600, crackle: true },
     },
     funk: {
       halfTime: true,
       palette: { sleeve: '#7C3410', deep: '#55220A', accent: '#F6DC4B', bass: '#8FE3C8' },
-      name: '펑크', blurb: '16분 그루브, 클라비넷', tempo: [94, 118], swing: 0.12, feel: 0.25, harmony: 'tension', form: 'solo',
+      name: '펑크', blurb: '짧고 또렷한 16분음표', tempo: [94, 118], swing: 0.12, feel: 0.25, harmony: 'tension', form: 'solo',
       intro: 'vamp', comp: 'funk', bass: 'funk', drums: 'funk', majToDom: 0.6,
       color: {
         min: [['m7', 'm9', 'm11'], [0.4, 0.4, 0.2]],
@@ -351,7 +345,6 @@
       },
       orn: { ...JAZZ_ORN, antic: 0.45, antUnit: 0.25, enclose: 0.05, approach: 0.15, blue: 0.5, fill: 0.35, fillUnit: 0.25, turn: 0.04, respond: 0.35, staccato: 0.35, penta: true },
       solo: { weights: { run16: 2, eighths: 2, syncop: 2, quarter: 1, triplet: 0.2 }, penta: true, staccato: 0.4 },
-      sound: { lead: 'rhodes', comp: 'clav', bass: 'electric' },
     },
     poprock: {
       palette: { sleeve: '#163B47', deep: '#0C2731', accent: '#FFB77C', bass: '#9DE6DF' },
@@ -359,23 +352,21 @@
       intro: 'vamp', comp: 'poprock', bass: 'poprock', drums: 'poprock',
       orn: { ...JAZZ_ORN, antic: 0.18, delay: 0, enclose: 0, approach: 0.06, turn: 0, fill: 0.18, blue: 0.1 },
       solo: { penta: true, weights: { eighths: 4, quarter: 2, arp: 1.5 } },
-      sound: { lead: 'piano', comp: 'steel', bass: 'electric' },
     },
     reggae: {
       halfTime: true,
       palette: { sleeve: '#204438', deep: '#102C25', accent: '#F6CD67', bass: '#FF9676' },
-      name: '레게', blurb: '엇박 기타, 원 드롭 리듬', tempo: [68, 96], swing: 0.08, feel: 0.5, harmony: 'tension', form: 'head',
+      name: '레게', blurb: '엇박을 살리는 리듬', tempo: [68, 96], swing: 0.08, feel: 0.5, harmony: 'tension', form: 'head',
       intro: 'vamp', comp: 'reggae', bass: 'reggae', drums: 'reggae',
       color: { maj: [['add9', '69'], [0.7, 0.3]], min: [['m7', 'm9'], [0.8, 0.2]] },
       orn: { ...JAZZ_ORN, antic: 0.33, delay: 0.12, enclose: 0, approach: 0.08, turn: 0.05, fill: 0.18, blue: 0 },
       solo: { penta: true, rest: 1.4, weights: { eighths: 2, quarter: 2, syncop: 2.5 } },
-      sound: { lead: 'rhodes', comp: 'clean', bass: 'electric' },
     },
   };
 
   JZ.STYLES = STYLES;
   JZ.ENSEMBLE_STYLES = {
-    plain: { ...STYLES.swing, name: '원곡 템포', blurb: '원래 빠르기로 테마를 연주합니다.',
+    plain: { ...STYLES.ballad, name: '기본 연주', blurb: '원곡의 빠르기로 시작합니다.',
       tempo: [50, 270], swing: 0, harmony: 'basic', form: 'head' },
     ...STYLES,
   };
