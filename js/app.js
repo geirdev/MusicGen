@@ -427,8 +427,11 @@
     let detail;
     if (mode === 'piano') detail = '선율과 반주를 피아노 양손으로 연주합니다.';
     else if (mode === 'original') detail = midi ? '원곡의 채널과 파트별 악기 변경을 유지합니다.' : '원곡의 선율과 반주를 유지합니다.';
-    else if (midi) detail = added.length ? '원곡에 ' + added.join('·') + ' 파트를 더합니다.'
-      : mode === 'band' ? '원곡 악기로 재즈 리듬을 연주합니다.' : '빈 MIDI 채널이 없어 원곡 파트만 연주합니다.';
+    else if (midi && mode === 'band') {
+      const players = added.length ? '원곡에 ' + added.join('·') + ' 파트를 더해' : '원곡 악기로';
+      detail = players + ' 처음부터 끝까지 ' + currentDef().name + ' 리듬을 연주합니다.';
+    } else if (midi) detail = added.length ? '원곡에 ' + added.join('·') + ' 파트를 더합니다.'
+      : '빈 MIDI 채널이 없어 원곡 파트만 연주합니다.';
     else detail = mode === 'orchestra' ? '바이올린 선율에 현악 합주, 첼로, 플루트, 호른과 하프가 어우러집니다.'
       : '멜로디와 컴핑에 베이스와 드럼이 리듬을 더합니다.';
     $('ensemble-help').textContent = count + '개 파트 · ' + detail;

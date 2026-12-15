@@ -52,7 +52,7 @@ Choose **편곡 → 악기 구성** or use the selector in **사운드 → 편�
 | Instrumentation | What the arranger plays |
 | --- | --- |
 | 원곡 스타일 | The default for imported MIDI. Keeps every sounding track, channel, instrument change and drum kit. Applies variations to the melody and adapts accompaniment to chord edits. Starts at the first musical bar. |
-| 재즈 스타일 | Keeps incoming parts and fills gaps in the rhythm section. Existing players take the intro and solo accompaniment. Without a MIDI file, the selected style supplies a full band. |
+| 재즈 스타일 | Uses the original instruments for the selected style's chords, bass and drums throughout the intro, theme, solo, reprise and ending. Keeps the other parts and fills gaps in the rhythm section. Without a MIDI file, the selected style supplies a full band. |
 | 오케스트라 | Adds sustained strings, cello, flute, horn and harp to the incoming parts. On a demo, composition or transcription, a violin takes the lead. |
 | 피아노 솔로 | Rewrites the piece for right and left hand with independent instrument settings, practice controls and a piano score. |
 

@@ -416,6 +416,21 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
   checkOriginal(await current());
   await click('tab-band');
   checkOriginal(await current());
+  await page.click('#style-list label:has([value=rnb])');
+  assert.match(await page.innerText('#ensemble-help'), /R&B/);
+  const arranged = await current();
+  checkOriginal(arranged);
+  const starts = await page.evaluate(() => {
+    const { arr } = MusicGen.state;
+    return arr.sections.filter(s => s.kind !== 'ending').map(s => s.start);
+  });
+  assert.equal(starts.length, 4);
+  for (const start of starts) {
+    // All R&B kick patterns anticipate beat four. The source instead plays straight beats one and three.
+    const kicks = arranged.notes.filter(n => n.track === 3 && n.pitch === 36).map(n => n.start - start);
+    assert.ok(kicks.some(t => Math.abs(t - 2.5) < 0.05), 'missing R&B kick at ' + start);
+    assert.ok(!kicks.some(t => Math.abs(t - 2) < 0.05), 'source beat doubled at ' + start);
+  }
   await page.focus('#tab-band');
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.getAttribute('#tab-orchestra', 'aria-pressed'), 'true');
