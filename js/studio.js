@@ -19,14 +19,15 @@
     }
     return notes.map(n => {
       const v = n.vel;
-      if (n.part === 'drums') {
+      if (n.voice && (n.voice.key !== 'studio' || n.voice.bank)) return n;
+      if (n.part === 'drums' || n.voice?.kit) {
         const drum = n.drum === 'hat' && n.pitch === 44 ? 'pedal' : n.drum;
         if (!kit[drum]) return n;
         const layer = kit[drum].filter(threshold => v >= threshold).length;
         const id = drum + '-' + layer;
         return { ...n, sample: { voice: 'kit', key: 'studio/kit/' + id + '-' + take(id, 3), rate: 1 } };
       }
-      const snd = piano || n.part === 'original' ? 'piano'
+      const snd = n.voice ? n.voice.alias : piano || n.part === 'original' ? 'piano'
         : sound[n.part === 'melody' ? 'lead' : n.part];
       if (snd === 'piano') {
         const key = anchor(n.pitch, 21, 108);

@@ -83,9 +83,6 @@
     return new Blob(chunks, { type: 'audio/mpeg' });
   }
 
-  // 편곡 → MIDI 파일 (Uint8Array). 악기 번호는 스타일의 소리에 맞춘 GM 프로그램
-  const GM_PROGRAM = { piano: 0, rhodes: 4, clav: 7, nylon: 24, steel: 25, clean: 27, upright: 32, electric: 33, sub: 38 };
-
   // @tonejs/midi 2.x는 문자열의 각 문자를 한 바이트로 기록한다.
   const midiText = (name) => Array.from(new TextEncoder().encode(name), b => String.fromCharCode(b)).join('');
 
@@ -96,25 +93,27 @@
     midi.header.name = midiText(arr.name);
     midi.header.update();
     const ppq = midi.header.ppq;
-    const sound = arr.sound || { lead: 'piano', comp: 'piano', bass: 'upright' };
+    const programs = JZ.partPrograms(arr);
+    for (const part in programs) programs[part] = arr.voices?.[part]?.program ?? programs[part];
+    const splitHands = arr.piano && programs.melody !== programs.comp;
     const parts = arr.piano
-      ? [['melody', 'Piano RH', 0, 0], ['comp', 'Piano LH', 0, 0]]
+      ? [['melody', 'Piano RH', 0], ['comp', 'Piano LH', splitHands ? 1 : 0]]
       : [
-        ['melody', 'Melody', 0, GM_PROGRAM[sound.lead]],
-        ['comp', 'Comping', 1, GM_PROGRAM[sound.comp]],
-        ['bass', 'Bass', 2, GM_PROGRAM[sound.bass]],
-        ['drums', 'Drums', 9, 0],
+        ['melody', 'Melody', 0],
+        ['comp', 'Comping', 1],
+        ['bass', 'Bass', 2],
+        ['drums', 'Drums', 9],
       ];
     let wrotePedal = false;
-    for (const [part, name, channel, program] of parts) {
+    for (const [part, name, channel] of parts) {
       if (muted[part]) continue;
       const notes = arr.notes.filter((n) => n.part === part && n.pitch > 0);
       if (!notes.length) continue;
       const tr = midi.addTrack();
       tr.name = name;
       tr.channel = channel;
-      tr.instrument.number = program;
-      if (arr.piano && !wrotePedal && arr.pedal?.length) {
+      tr.instrument.number = programs[part];
+      if (arr.piano && (splitHands || !wrotePedal) && arr.pedal?.length) {
         for (const p of arr.pedal) tr.addCC({ number: 64, value: p.value, ticks: Math.round(p.beat * ppq) });
         wrotePedal = true;
       }

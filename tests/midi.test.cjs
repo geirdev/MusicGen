@@ -33,3 +33,38 @@ test('a virtual instrument leaves the MIDI intact and a patch override changes o
   assert.deepEqual(next.controls, input.controls);
   assert.deepEqual(next.tempos, input.tempos);
 });
+
+test('all 128 programs map independently of the selected instrument library', () => {
+  assert.equal(new Set(JZ.GM_FILES).size, 128);
+  assert.equal(JZ.GM_NAMES.length, 128);
+  const tracks = [{ channel: 4, program: 65 }];
+  const notes = Array.from({ length: 128 }, (_, program) => ({ track: 0, part: 'original', pitch: 63, program }));
+  const src = { notes, tracks, setKey: 'gs' };
+  const gs = new JZ.Player()._events(src);
+  for (let i = 0; i < notes.length; i++) {
+    assert.equal(gs[i].voice.program, i);
+    assert.equal(gs[i].voice.bank, 'gs');
+    assert.equal(gs[i].voice.channel, 4);
+  }
+  const cloud = JZ.assignVoices({ ...src, voices: { 0: { set: 'fluid' } } }, notes, 'studio');
+  assert.deepEqual(cloud.map(n => n.voice.bank), JZ.GM_FILES.map(k => 'FluidR3_GM/' + k));
+  const piano = new JZ.Player()._events({ ...src, voices: { 0: { set: 'studio', program: 0 } } });
+  assert.ok(piano.every(n => n.sample?.voice === 'c5'));
+  assert.equal(notes[65].program, 65);
+});
+
+test('arranged parts and piano hands export selected programs, regardless of library', () => {
+  const { Midi } = require('../vendor/Midi.js');
+  globalThis.Midi = Midi;
+  const song = JZ.analyze(JZ.demoInput('fly'));
+  const voices = { melody: { program: 56, set: 'gs' }, comp: { program: 40 }, drums: { program: 32 } };
+  const band = { ...JZ.arrange(song), voices };
+  const input = new Midi(JZ.exportMidi(band));
+  assert.deepEqual(input.tracks.map(t => t.instrument.number), [56, 40, 32, 32]);
+  assert.equal(input.tracks[3].channel, 9);
+  assert.equal(JZ.arrange(song).sound.lead, 'piano');
+  const piano = { ...JZ.arrangePiano(song, { pedal: true }), voices };
+  const dual = new Midi(JZ.exportMidi(piano));
+  assert.deepEqual(dual.tracks.map(t => [t.channel, t.instrument.number]), [[0, 56], [1, 40]]);
+  assert.ok(dual.tracks.every(t => t.controlChanges[64]?.length));
+});

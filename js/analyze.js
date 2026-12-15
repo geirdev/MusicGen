@@ -4,25 +4,6 @@
   const JZ = (root.JZ = root.JZ || {});
   const { mod12, BASE, detectKey } = JZ;
 
-  const GM_NAMES = [
-    'Piano', 'Bright Piano', 'Electric Grand', 'Honky-tonk', 'Electric Piano', 'Electric Piano 2', 'Harpsichord', 'Clavinet',
-    'Celesta', 'Glockenspiel', 'Music Box', 'Vibraphone', 'Marimba', 'Xylophone', 'Tubular Bells', 'Dulcimer',
-    'Organ', 'Percussive Organ', 'Rock Organ', 'Church Organ', 'Reed Organ', 'Accordion', 'Harmonica', 'Bandoneon',
-    'Nylon Guitar', 'Steel Guitar', 'Jazz Guitar', 'Clean Guitar', 'Muted Guitar', 'Overdrive Guitar', 'Distortion Guitar', 'Guitar Harmonics',
-    'Acoustic Bass', 'Finger Bass', 'Pick Bass', 'Fretless Bass', 'Slap Bass', 'Slap Bass 2', 'Synth Bass', 'Synth Bass 2',
-    'Violin', 'Viola', 'Cello', 'Contrabass', 'Tremolo Strings', 'Pizzicato', 'Harp', 'Timpani',
-    'Strings', 'Slow Strings', 'Synth Strings', 'Synth Strings 2', 'Choir', 'Voice', 'Synth Voice', 'Orchestra Hit',
-    'Trumpet', 'Trombone', 'Tuba', 'Muted Trumpet', 'French Horn', 'Brass', 'Synth Brass', 'Synth Brass 2',
-    'Soprano Sax', 'Alto Sax', 'Tenor Sax', 'Baritone Sax', 'Oboe', 'English Horn', 'Bassoon', 'Clarinet',
-    'Piccolo', 'Flute', 'Recorder', 'Pan Flute', 'Bottle', 'Shakuhachi', 'Whistle', 'Ocarina',
-    'Square Lead', 'Saw Lead', 'Calliope Lead', 'Chiff Lead', 'Charang Lead', 'Voice Lead', 'Fifths Lead', 'Bass Lead',
-    'New Age Pad', 'Warm Pad', 'Polysynth Pad', 'Choir Pad', 'Bowed Pad', 'Metallic Pad', 'Halo Pad', 'Sweep Pad',
-    'Rain', 'Soundtrack', 'Crystal', 'Atmosphere', 'Brightness', 'Goblins', 'Echoes', 'Sci-fi',
-    'Sitar', 'Banjo', 'Shamisen', 'Koto', 'Kalimba', 'Bagpipe', 'Fiddle', 'Shanai',
-    'Tinkle Bell', 'Agogo', 'Steel Drums', 'Woodblock', 'Taiko', 'Melodic Tom', 'Synth Drum', 'Reverse Cymbal',
-    'Fret Noise', 'Breath', 'Seashore', 'Bird', 'Telephone', 'Helicopter', 'Applause', 'Gunshot',
-  ];
-
   // 템포가 여러 번 바뀌면 가장 오래 유지된 템포를 쓴다
   function mainTempo(midi) {
     const ts = midi.header.tempos;
@@ -53,7 +34,7 @@
       const program = tr.instrument ? tr.instrument.number : 0;
       const channel = isDrum ? 9 : tr.channel ?? 0;
       tracks.push({ name: (tr.name || '').trim(), count: tr.notes.length, channel, isDrum, program,
-        instrument: isDrum ? 'Drums' : GM_NAMES[program] || '' });
+        instrument: isDrum ? 'Drums' : JZ.GM_NAMES[program] || '' });
       for (const n of tr.notes) {
         notes.push({ pitch: n.midi, start: n.ticks / ppq, dur: Math.max(1, n.durationTicks) / ppq,
           vel: n.velocity, track: ti, program: n.program ?? program });
@@ -461,5 +442,5 @@
     return best;
   }
 
-  Object.assign(JZ, { GM_NAMES, fromMidi, analyze, rescale, fitTempo });
+  Object.assign(JZ, { fromMidi, analyze, rescale, fitTempo });
 })(typeof window !== 'undefined' ? window : globalThis);

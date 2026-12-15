@@ -8,9 +8,8 @@
     frame.hidden = true;
     frame.title = '오디오 렌더링';
     const ready = new Promise(resolve => { frame.onload = resolve; });
-    frame.srcdoc = '<!doctype html><script src="vendor/Tone.js"></script>'
-      + '<script src="js/eq.js"></script><script src="js/studio.js"></script>'
-      + '<script src="js/player.js"></script><script src="js/encode.js"></script>';
+    // WebKit은 srcdoc에서 불러온 AudioWorklet의 출처를 null로 처리한다.
+    frame.src = 'render.html';
     const render = async () => {
       document.body.appendChild(frame);
       await ready;
@@ -18,9 +17,9 @@
       const api = frame.contentWindow.JZ;
       const player = new api.Player();
       player.setSoundSet(options.setKey);
-      // 스튜디오의 디코딩된 AudioBuffer만 공유하고 재생 노드는 렌더 창에 새로 만든다.
+      // 스튜디오 샘플과 GS 뱅크만 공유하고 재생 노드는 렌더 창에 새로 만든다.
       for (const [key, buffer] of Object.entries(options.buffers || {})) {
-        if (key.startsWith('studio/')) player.bankMaps[key] = buffer;
+        if (key.startsWith('studio/') || key === 'gs') player.bankMaps[key] = buffer;
       }
       player.setEQ(options.eq);
       if (options.mix) player.setMix(options.mix, options.muted);
