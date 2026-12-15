@@ -63,9 +63,11 @@
     // 두 번째 반주, 패드와 대선율도 독립된 파트로 남긴다.
     if (p >= 24 && p <= 31) return 26; // 재즈 기타
     if (p < 8) return 4; // 일렉트릭 피아노
-    if (p >= 16 && p <= 20) return 16; // 오르간
-    if (chordLayer(p) || (p >= 8 && p <= 15)) return 11; // 비브라폰
-    if (p >= 56 && p <= 63) return p === 57 || p === 58 ? 57 : 56;
+    if ((p >= 8 && p <= 15) || p === 46) return 11; // 건반 타악기와 하프는 비브라폰
+    if (p >= 40 && p <= 42) return [65, 66, 57][p - 40]; // 바이올린·비올라·첼로 → 알토·테너·트롬본
+    if ((p >= 48 && p <= 51) || (p >= 61 && p <= 63)) return 61; // 합주 화음은 브라스 섹션
+    if (chordLayer(p) || (p >= 16 && p <= 20)) return 16; // 합창과 패드는 오르간으로 이어 준다
+    if (p >= 56 && p <= 60) return p === 56 || p === 59 ? 59 : 57;
     const pitch = line?.length ? line.reduce((sum, n) => sum + n.pitch, 0) / line.length : 60;
     return pitch < 55 ? 57 : pitch < 68 ? 65 : 71; // 트롬본, 알토 색소폰, 클라리넷
   }

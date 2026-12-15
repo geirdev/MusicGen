@@ -34,7 +34,7 @@ test('each ensemble keeps all parts, with fixed jazz patches only in the band', 
       const compare = mode === 'band' ? partIdentity : identity;
       assert.deepEqual(a.tracks.slice(0, input.tracks.length).map(compare), input.tracks.map(compare));
       if (mode === 'band') {
-        assert.deepEqual(a.tracks.map(t => t.program), [56, 32, 32, 11, 0, 4, 71, 32]);
+        assert.deepEqual(a.tracks.map(t => t.program), [56, 32, 32, 61, 0, 4, 71, 32]);
         assert.ok(a.tracks.every(t => !t.changes));
         assert.ok(a.notes.every(n => !n.bank && n.program === a.tracks[n.track].program));
       } else {
@@ -206,6 +206,12 @@ test('the same 15 MIDI parts play the groove through the theme, reprise and endi
       assert.deepEqual(a.tracks.slice(0, 15).map(compare), input.tracks.map(compare));
       assert.equal(a.tracks.length, mode === 'orchestra' ? 16 : 15);
       assert.ok(a.tracks.every(t => t.count));
+      if (mode === 'band') {
+        const exported = JZ.importMidi(JZ.exportMidi(a), 'Big band');
+        assert.deepEqual(exported.tracks.map(partIdentity), input.tracks.map(partIdentity));
+        assert.deepEqual(exported.tracks.map(t => t.program),
+          [56, 0, 32, 32, 65, 66, 57, 61, 61, 16, 59, 57, 65, 65, 16]);
+      }
       for (const [track, part] of [[1, 'comp'], [2, 'bass'], [3, 'drums']]) {
         const actual = a.notes.filter(n => n.track === track);
         const expected = band.notes.filter(n => n.part === part);
