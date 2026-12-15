@@ -32,7 +32,7 @@ Choose **작곡** in the top bar to write a new song. To import a file, choose *
 
 [Listening screen](docs/listening.jpg) · [Piano score](docs/sheet.jpg) · [Composer](docs/composer.jpg) · [Track instruments](docs/instruments.jpg) · [Instrument sets](docs/sets.jpg)
 
-Changing tabs keeps playback running in the bottom player. Click its song title to return to **감상**. The main tabs work with Left, Right, Home, End and browser history. On narrow screens **편곡 → 스타일** opens the style picker separately from the settings. Use **저장** in any tab to save or export.
+Changing tabs keeps playback running in the bottom player. Click its song title to return to **감상**. The main tabs work with Left, Right, Home, End and browser history. On narrow screens **편곡 → 연주 스타일** opens the style picker separately from the settings. Use **저장** in any tab to save or export.
 
 ## Playing a MIDI file
 
@@ -47,18 +47,22 @@ MIDI files start in **원본 MIDI**. The player follows the original channels, n
 
 ## Choosing instrumentation
 
-Choose **편곡 → 악기 구성** or use the selector in **사운드 → 편곡 → 악기 설정**. Changing instrumentation or playing style selects the arrangement for playback and export. You can switch back to **원본 MIDI** at any time.
+Pick **연주 스타일** for the rhythm and phrasing, then choose the players in **악기 구성**. You can change either setting first. Both the buttons in **편곡** and the selector in **사운드 → 편곡 → 악기 설정** control the same instrumentation. Changing players keeps your style, tempo, swing, harmony, form and variation number. The player switches to the arrangement for listening and export.
+
+Try **Blue Hour** with **R&B**. Start with **원곡 악기**, switch to **오케스트라** and listen for the same syncopated bass line on the cello. Switch to **피아노 솔로** for the 16th-note pushes in the left hand. The style stays selected throughout.
 
 | Instrumentation | What the arranger plays |
 | --- | --- |
-| 원곡 스타일 | The default for imported MIDI. Keeps every sounding track, channel, instrument change and drum kit. Applies variations to the melody and adapts accompaniment to chord edits. Starts at the first musical bar. |
-| 재즈 스타일 | Uses the original instruments for the selected style's chords, bass and drums throughout the intro, theme, solo, reprise and ending. Keeps the other parts and fills gaps in the rhythm section. Without a MIDI file, the selected style supplies a full band. |
-| 오케스트라 | Adds sustained strings, cello, flute, horn and harp to the incoming parts. On a demo, composition or transcription, a violin takes the lead. |
-| 피아노 솔로 | Rewrites the piece for right and left hand with independent instrument settings, practice controls and a piano score. |
+| 원곡 악기 | The default for imported MIDI. Keeps the source tracks, channels, instrument changes and drum kits. Existing players take the selected rhythm. A single melody stays solo. |
+| 재즈 밴드 | Fills missing chord, bass and drum parts on available channels. A MIDI file with a complete rhythm section such as Blue Hour can sound identical to 원곡 악기. Demos and compositions start with piano, upright bass and drums. |
+| 오케스트라 | Adds strings, cello, flute, horn and harp to the source parts. Strings follow the chord rhythm, cello follows the bass and harp marks accents. A violin takes the lead on demos, compositions and transcriptions. |
+| 피아노 솔로 | Writes a right-hand melody and left-hand accompaniment for a piano score. Each hand has its own instrument settings. |
 
 [Instrumentation picker](docs/arrangement.jpg) · [Blue Hour with nine parts](docs/orchestra.jpg)
 
-**원곡 템포** starts at the main source tempo with a single theme. Choose a different playing style or use **새 변주 만들기** to vary the arrangement. Source track overrides stay attached to those tracks when switching between the three ensemble choices. Added parts use available MIDI channels, with channel 10 reserved for drums. When channels run out, the existing tracks take priority.
+**기본 연주** starts with one theme at the source tempo and retains the existing MIDI accompaniment rhythm. Pick one of the nine styles to rewrite the rhythm throughout the intro, theme, solo, reprise and ending. **원본 MIDI** always plays the imported performance. Click the selected style again to return to the arrangement with your adjustments intact.
+
+Source track overrides follow their tracks across the three ensemble choices. Added parts use available MIDI channels, with channel 10 reserved for drums. When channels run out, the source tracks take priority. A default library explicitly chosen for a MIDI arrangement also follows it to solo piano.
 
 Arranged MIDI carries bank and program changes, volume, pan, expression, sustain, reverb and chorus messages. Tracks sharing a channel have individual instrument rows and a common channel strip in the mixer. Use **원본 MIDI** for the original tempo map, pitch bends and exact performance timing.
 
@@ -77,7 +81,7 @@ The editor and playback loop use different bar numbers.
 - **Original bars** are in **곡 편집 → 코드 편집**. Click a bar, choose a root and chord quality or try a suggestion. You can split the bar into two chords. **적용** locks the choice across styles and variations. **자동으로** returns that bar to automatic harmony.
 - In **곡 편집 → 선율과 구성**, **선율 다시 작곡** rewrites the melody in the selected range for a chosen mood. **구간 전조** shifts the range by the selected number of semitones, including locked chords. Click a section name to select its bars. Use the arrows to move it, duplicate or delete it, or append eight bars with **8마디 이어 작곡**.
 - **Arranged bars** include the intro, solo and ending. Open **구간 반복** in the score, piano roll or player. Choose the first and last bars, enable **반복 켜기** and press **완료**. Seeking exits the loop. Exports cover the full arrangement.
-- In piano mode, **편곡 → 난이도** limits simultaneous keys per hand to one for beginners or three for intermediate players. Advanced keeps the original texture. **한 손 간격** sets a maximum reach of 9, 12 or 16 semitones. Enable **자동 서스테인 페달** for sustained audio, MIDI CC64 and pedal markings.
+- In piano mode, **편곡 → 피아노 → 연주 난이도** limits simultaneous keys per hand to one for beginners or three for intermediate players. Advanced keeps the original texture. **한 손 간격** sets a maximum reach of 9, 12 or 16 semitones. Enable **자동 서스테인 페달** for sustained audio, MIDI CC64 and pedal markings.
 
 ## Saving and reopening
 
@@ -90,33 +94,35 @@ The editor and playback loop use different bar numbers.
 | 원본을 / 편곡을 WAV로 또는 MP3로 | Stereo audio of the selected version with the current sounds and EQ. MP3 uses 192 kbps. |
 | 오디오를 바꾼 MIDI / 작곡한 곡을 MIDI로 | Transcribed notes or the composed melody and accompaniment before arrangement |
 
+When you open an older project, MusicGen uses the playing style of the instrumentation active at save time. It keeps manual assignments and converts the former automatic band instruments into part settings.
+
 **New MIDI and audio projects include the original file.** Consider this before sharing a project. Earlier MIDI projects can use only the events they stored. Reimport the MIDI to recover missing drums and controllers. Drop a project on the page to reopen it. Undo and redo cover up to 40 song edits during the current session. Reopening starts a new history.
 
 Mute and solo affect the arrangement exports, including MIDI and MusicXML. Mixer levels, pan, reverb and EQ affect playback and the WAV/MP3 files. The player volume control affects listening only. Audio export runs in a separate browser frame. Cancelling a render leaves playback available.
 
 ## Playing styles
 
-Picking a style resets tempo, swing, harmony and form to that style's defaults. The instruments below describe the generated band. Imported MIDI keeps its own instruments on existing tracks.
+Picking a different style applies its recommended tempo, swing, harmony and form. Your players, instrument programs and sound libraries stay in place. For a Rhodes sound with R&B, choose **일렉트릭 피아노 1** for the chord part under **사운드 → 악기 설정**.
 
 MusicGen can count a slow song in double time, or a fast song in half time for styles such as R&B and reggae. It then fits the tempo to the style's range. The melody may speed up or slow down when the source falls outside that range.
 
-| Style | BPM | Rhythm and accompaniment | Instruments |
-| --- | --- | --- | --- |
-| Swing | 96–184 | Swung 8ths, Charleston comping, two-feel then walking bass, ride cymbal | Piano, upright bass |
-| Bebop | 196–260 | Fast swing, short comping stabs, walking bass throughout, dense solos, altered dominants | Piano, upright bass |
-| Ballad | 54–76 | Sustained and arpeggiated chords, half-note bass, brushes | Piano, upright bass |
-| Bossa nova | 118–150 | Straight 8ths, two-bar clave rhythm, root–fifth bass, cross-stick | Piano, nylon guitar |
-| R&B | 70–98 | 16th-note feel, backbeat, syncopated bass, add9 / m11 / 9sus4 chords, 16th pentatonic runs | Rhodes, electric bass |
-| Lo-fi | 68–90 | Lazy swung-16th boom-bap drums, late snare, low-pass filter and vinyl crackle | Rhodes, sub bass |
-| Funk | 94–118 | 16th hi-hats, ghost snares, octave-popping bass, staccato clavinet, dominant 9 chords | Rhodes, clavinet, electric bass |
-| Pop rock | 98–154 | Straight eighths and a strong backbeat | Piano, steel-string guitar, electric bass |
-| Reggae | 68–96 | Offbeat guitar chords and a one-drop groove | Rhodes, clean electric guitar, electric bass |
+| Style | BPM | Rhythm and accompaniment |
+| --- | --- | --- |
+| Swing | 96–184 | Swung 8ths, Charleston comping, two-feel then walking bass, ride cymbal |
+| Bebop | 196–260 | Fast swing, short comping stabs, walking bass throughout, dense solos, altered dominants |
+| Ballad | 54–76 | Sustained and arpeggiated chords, half-note bass, brushes |
+| Bossa nova | 118–150 | Straight 8ths, two-bar clave rhythm, root–fifth bass, cross-stick |
+| R&B | 70–98 | 16th-note feel, backbeat, syncopated bass, add9 / m11 / 9sus4 chords, 16th pentatonic runs |
+| Lo-fi | 68–90 | Lazy swung-16th boom-bap drums, late snare, low-pass filter and vinyl crackle |
+| Funk | 94–118 | 16th hi-hats, ghost snares, octave-popping bass, staccato chords, dominant 9 chords |
+| Pop rock | 98–154 | Straight eighths and a strong backbeat |
+| Reggae | 68–96 | Offbeat chords and a one-drop groove |
 
-## Solo piano genres
+## Solo piano techniques
 
-The solo piano arranger writes both hands. The melody stays on top in the right hand, with its own harmony notes underneath. The left hand plays the genre's accompaniment pattern. The difficulty and reach controls can simplify wide or dense chords.
+In **편곡 → 피아노**, leave **피아노 주법** on **자동** to adapt both hands to the shared style. For example, funk uses short syncopated chords, reggae emphasizes the offbeats and bebop uses a walking left hand. Choose a technique below to set the hand patterns yourself. This keeps the shared style, swing and tempo. The difficulty and reach controls can simplify wide or dense chords.
 
-| Genre | Left hand | Right hand |
+| Technique | Left hand | Right hand |
 | --- | --- | --- |
 | Pop ballad | Root plus flowing 8th-note broken chords | Melody with 3rds/6ths under strong beats, octaves in the climax |
 | New age | Wide 8th-note arpeggios spanning a 10th, add9/sus2 colors | Simple melody, occasional octaves |
@@ -125,7 +131,7 @@ The solo piano arranger writes both hands. The melody stays on top in the right 
 | Swing | Bass note plus 7th/10th shells in a Charleston rhythm, then walking bass with chromatic approaches in the variation | Bebop 8th-note lines in the gaps, locked-hands block chords in the variation |
 | Stride | Bass note or 10th on 1 and 3, chord on 2 and 4 | Melody in octaves with chord stabs |
 | Bossa nova | Root and fifth with syncopated guitar-like chords | Melody with light anticipations |
-| R&B | Octave bass on beat 1, lush rootless voicings (maj9, m11, 9sus4) pushed onto 16ths, 16th approach notes and 16th swing, half time for fast songs | 16th pentatonic riffs in the gaps, blue-note slides |
+| R&B | Octave bass on beat 1, lush rootless voicings (maj9, m11, 9sus4) pushed onto 16ths, 16th approach notes | 16th pentatonic riffs in the gaps, blue-note slides |
 | Boogie-woogie | Swung walking boogie pattern, dominant 7ths | Melody with blue-note grace notes and stabs |
 
 An intro leads into the theme and an optional variation with octaves and richer harmony. The piece closes with a rolled chord and a gentle slowdown.
@@ -138,7 +144,7 @@ Choose a bright, calm, sad, exciting, dreamy or jazzy mood. Each has its own cho
 
 The composer repeats and varies a melodic motif. It favors chord tones on strong beats, stepwise motion and rests between phrases. The bridge climbs into a higher register.
 
-MusicGen arranges the new song in the current band style or piano genre. Press play in the bottom player or open **악보** to read it. Use **같은 설정으로 다시 작곡** for another song with the same settings. If you've changed the controls, **현재 곡 설정 불러오기** restores the current song's original composition settings. Reopening a composed project also restores those settings.
+MusicGen arranges the new song with the selected playing style and instrumentation. Press play in the bottom player or open **악보** to read it. Use **같은 설정으로 다시 작곡** for another song with the same settings. If you've changed the controls, **현재 곡 설정 불러오기** restores the current song's original composition settings. Reopening a composed project also restores those settings.
 
 ## Audio to MIDI
 
@@ -192,8 +198,8 @@ The equalizer applies to playback and to WAV/MP3 exports. Your instrument set an
 | Improvisation (즉흥 정도) | How many ornaments, anticipations and fills go into the theme, and how dense the solo is |
 | Tempo (템포) | Starts at the original tempo fitted to the style's range |
 | Harmony (화성) | **7th chords** / **Tensions** (9, 11, 13, b9…) / **Reharmonization** (added ii–V's, tritone substitutes, tonic substitutes) |
-| Form (구성) | **Theme only** or **Theme + solo** (band) / **Theme + variation** (piano). Songs over 40 bars return with only the last 8 bars of the theme. |
-| Bass (베이스) | Band swing offers **Auto** (two-feel, then walking) / **Walking** / **Two-feel** |
+| Form (구성) | **Theme only** or **Theme + solo** (ensembles) / **Theme + variation** (piano). Songs over 40 bars return with only the last 8 bars of the theme. |
+| Bass (베이스) | Swing with a bass part offers **Auto** (two-feel, then walking) / **Walking** / **Two-feel** |
 
 ## How the analysis works
 
@@ -251,7 +257,7 @@ node tests/browser.cjs
 MUSICGEN_BROWSER=webkit node tests/browser.cjs
 ```
 
-Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, composition and its saved settings, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. They also verify local trio playback, reuse of decoded samples, MIDI part retention across instrumentations, per-channel mixing and stereo WAV output across rendering intervals. Online instruments, audio transcription and MP3 encoding require separate online checks.
+Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, composition and its saved settings, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. They also verify local trio playback, reuse of decoded samples, shared style and MIDI part retention across instrumentations, per-channel mixing and stereo WAV output across rendering intervals. Online instruments, audio transcription and MP3 encoding require separate online checks.
 
 ## Files
 
@@ -265,7 +271,7 @@ js/workspace.js    Tabs, keyboard navigation and URL history
 js/cover.js        Repeatable cover illustrations
 js/timeline.js     Playback overview and seeking
 js/theory.js       Chord types, scales, key detection, seeded random numbers
-js/styles.js       Band style definitions (patterns, chord colors, instruments, colors)
+js/styles.js       Shared playing styles, rhythm patterns and chord colors
 js/analyze.js      Melody, key, chord and tempo analysis for MIDI
 js/midi.js         Original MIDI timing, channel events and program edits
 js/voices.js       Instrument, drum kit and sound library routing
@@ -275,8 +281,8 @@ js/gm-worklet.js   SoundFont synthesizer in the audio thread
 js/harmony.js      Chord colors, substitutions and scales
 js/rhythm.js       Comping, bass lines and drum patterns
 js/arrange.js      Form, melodic variation, soloing and performance timing
-js/ensemble.js     Source parts, jazz rhythm section and orchestral lines
-js/piano.js        Solo piano arrangement engine and genres
+js/ensemble.js     Source players, rhythm assignment and orchestral lines
+js/piano.js        Solo piano arrangement engine and hand patterns
 js/compose.js      Original song composer
 js/editor.js       Chord overrides, edit controls and undo history
 js/sections.js     Range and section operations
