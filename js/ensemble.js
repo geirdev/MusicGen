@@ -5,6 +5,27 @@
   const { mod12 } = JZ;
   const bassTrack = t => (t.program >= 32 && t.program <= 39) || t.program === 43 || /\bbass\b|베이스/i.test(t.name);
   const leadOf = song => song.melodyTracks[0] ?? song.melody[0].track;
+  const chordPlayer = p => p < 8 || (p >= 16 && p < 21) || (p >= 24 && p < 32);
+
+  // 한 채널에 킥·스네어·심벌을 트랙별로 나눈 MIDI도 각 트랙에 새 패턴을 배분한다.
+  const drumFamily = { 35: 36, 37: 38, 40: 38, 44: 42, 46: 42, 57: 49, 59: 51 };
+  function splitKit(lines) {
+    const players = new Map(), counts = new Map();
+    for (const [track, notes] of lines) {
+      if (notes[0].part !== 'drums') continue;
+      const hits = new Map();
+      for (const { pitch } of notes) {
+        const key = drumFamily[pitch] ?? pitch;
+        hits.set(key, (hits.get(key) || 0) + 1);
+      }
+      for (const [key, count] of hits) {
+        if (count <= (counts.get(key) || 0)) continue;
+        counts.set(key, count);
+        players.set(key, track);
+      }
+    }
+    return pitch => players.get(drumFamily[pitch] ?? pitch);
+  }
 
   function sourceTracks(song, mode) {
     if (song.midiTracks) return song.midiTracks.map((t, i) => ({
@@ -76,25 +97,30 @@
     }
 
     // 리듬 섹션은 전 구간에 걸쳐 선택한 스타일로 연주한다. 악기와 채널은 원곡에서 가져온다.
-    const section = new Map();
+    const arranged = new Set();
     if (mode === 'band') {
+      const section = new Map();
       const programs = JZ.partPrograms({ sound });
+      // 파일 앞쪽의 짧은 필인보다 실제로 자주 연주하는 반주 트랙을 우선한다.
+      const activity = i => accompaniment.get(i)?.length ?? 0;
+      const candidates = tracks.map((_, i) => i).sort((a, b) => activity(b) - activity(a));
       for (const [part, name] of [['comp', '컴핑'], ['bass', '베이스'], ['drums', '드럼']]) {
-        const index = tracks.findIndex(t => t.part === part &&
-          (part !== 'comp' || t.program < 8 || (t.program >= 16 && t.program < 21) || (t.program >= 24 && t.program < 32)));
-        const i = index >= 0 ? index : add(part, name, part, part === 'drums' ? 32 : programs[part]);
+        const index = candidates.find(i => tracks[i].part === part && (part !== 'comp' || chordPlayer(tracks[i].program)));
+        const i = index ?? add(part, name, part, part === 'drums' ? 32 : programs[part]);
         if (i != null) section.set(part, i);
       }
+      const drumTrack = splitKit(accompaniment);
       for (const n of rhythm) {
-        const i = section.get(n.part);
+        const i = n.part === 'drums' ? drumTrack(n.pitch) ?? section.get('drums') : section.get(n.part);
         if (i == null || n.drum === 'pop') continue;
+        arranged.add(i);
         play(n, i, sectionAt(n.start));
       }
     }
     for (const [i, line] of accompaniment) {
       const part = line[0].part;
       // 스타일 반주를 맡은 트랙에 원곡 리듬이 겹치지 않게 한다.
-      if (section.get(part) === i) continue;
+      if (arranged.has(i)) continue;
       const kept = JZ.ARR.thinComp(line, song.meter, song.bars * song.meter, opts);
       for (const s of playSections) {
         if (s.kind === 'intro') continue;

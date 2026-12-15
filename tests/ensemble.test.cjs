@@ -202,3 +202,26 @@ test('a 15-part MIDI band plays the selected groove through the theme, reprise a
     }
   }
 });
+
+test('R&B follows the active chord track and routes a split kick and snare without doubling the old beat', () => {
+  const input = JZ.importMidi(blue, 'Split kit');
+  input.tracks.push(input.tracks[1], { ...input.tracks[3], name: 'Kick' }, { ...input.tracks[3], name: 'Snare' });
+  input.tracks[1] = { name: 'Guitar fill', program: 26, count: 1, channel: 6 };
+  for (const n of input.notes) {
+    if (n.track === 1) n.track = 4;
+    if (n.track === 3 && n.pitch === 36) n.track = 5;
+    if (n.track === 3 && (n.pitch === 37 || n.pitch === 38)) n.track = 6;
+  }
+  input.notes.push({ start: 0, dur: 1, pitch: 62, track: 1, program: 26, vel: 0.5 });
+  const song = JZ.analyze(input, { melodyTrack: 0 });
+  const opts = { mode: 'band', style: 'rnb', form: 'solo', tempo: 98, swing: 0.18, humanize: 0 };
+  const a = JZ.arrange(song, opts);
+  const band = JZ.arrange({ ...song, midiTracks: undefined }, opts);
+  assert.ok(a.tracks.every(t => t.count));
+  const events = line => line.map(n => [n.start, n.pitch]);
+  for (const [id, use] of [[4, n => n.part === 'comp'], [5, n => n.drum === 'kick'], [6, n => n.drum === 'snare']]) {
+    assert.deepEqual(events(a.notes.filter(n => n.track === id)), events(band.notes.filter(use)));
+  }
+  assert.deepEqual(events(a.notes.filter(n => n.part === 'drums')), events(band.notes.filter(n => n.part === 'drums')));
+  assert.deepEqual(programs(a, 1), [26]);
+});
