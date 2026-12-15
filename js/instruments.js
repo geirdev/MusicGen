@@ -22,8 +22,26 @@
     '팅클 벨', '아고고', '스틸 드럼', '우드 블록', '타이코', '멜로딕 톰', '신스 드럼', '리버스 심벌',
     '기타 프렛 노이즈', '숨소리', '파도 소리', '새소리', '전화벨', '헬리콥터', '박수', '총성',
   ];
-  const nameOf = (program, kit) => kit ? (JZ.DRUM_KITS[program] || '키트 ' + (program + 1)) : gm[program];
+  const nameOf = (program, kit) => kit ? (JZ.DRUM_KITS[program] || '키트 ' + (program + 1)) + ' 드럼' : gm[program];
   const number = n => String(n).padStart(2, '0');
+
+  // 편곡 화면에도 실제로 선택한 악기를 보여 준다. 트랙 이름은 원본 그대로라 악기와 다를 수 있다.
+  function instrumentSummary(arr) {
+    const names = new Set();
+    let changes = false;
+    function add(id, program, kit, changing) {
+      const selected = arr.voices?.[id]?.program;
+      names.add(nameOf(selected ?? program, kit));
+      if (changing && selected == null) changes = true;
+    }
+    if (arr.tracks) {
+      arr.tracks.forEach((t, i) => { if (t.count) add(i, t.program, t.isDrum, t.changes); });
+    } else {
+      for (const [id, program] of Object.entries(JZ.partPrograms(arr))) add(id, program, id === 'drums');
+    }
+    const summary = [...names].slice(0, 4).join(', ');
+    return summary + (names.size > 4 ? ' 외 ' + (names.size - 4) + '종' : '') + (changes ? ' · 곡 중 악기 변경' : '');
+  }
 
   function drawInstruments(state, original, setKey, onChange) {
     const { voices, arr, input, mode } = state;
@@ -42,14 +60,24 @@
     $('voice-part').textContent = tracked ? '트랙 · 채널' : '파트';
     const midiArrangement = !original && state.midi;
     const inherit = midiArrangement && arr.ensemble;
+    const jazz = !original && mode === 'band';
+    const programKey = t => original ? 'program' : JZ.programKey(arr, t);
     $('voice-help').textContent = original
-      ? '원본 설정은 편곡에도 이어집니다. 피치 벤드를 들으려면 GeneralUser GS를 선택하세요.'
+      ? '원곡 악기와 오케스트라 편성에 이 악기 설정을 사용합니다. 피치 벤드는 GeneralUser GS에서 들을 수 있습니다.'
+      : jazz && inherit ? '트랙과 채널을 유지하고 재즈 악기로 연주합니다. 악기 선택은 재즈 밴드에만 적용되고, 가상악기는 같은 트랙에서 공유합니다.'
       : inherit ? '‘원곡’은 원본 MIDI에서 선택한 악기와 곡 중간의 악기 변경을 따릅니다. 여기서 바꾼 설정은 편곡에만 적용됩니다.'
       : '악기는 MIDI에도 저장됩니다. 가상악기는 재생과 WAV·MP3에 적용됩니다.';
     $('voice-reset').textContent = original ? '원본으로 복원' : '설정 초기화';
-    $('voice-reset').disabled = !parts.some(t => settings[t.id]) && !(midiArrangement && voices.ensembleSet);
+    const changed = parts.some(t => settings[t.id]?.[programKey(t)] != null || settings[t.id]?.set);
+    $('voice-reset').disabled = !changed && !(midiArrangement && voices.ensembleSet);
     $('voice-reset').onclick = () => {
-      for (const t of parts) delete settings[t.id];
+      for (const t of parts) {
+        const choice = settings[t.id];
+        if (!choice) continue;
+        delete choice[programKey(t)];
+        delete choice.set;
+        if (!Object.keys(choice).length) delete settings[t.id];
+      }
       if (midiArrangement) delete voices.ensembleSet;
       onChange(original ? '원본 악기를 복원했습니다.' : '현재 편성의 기본 악기를 복원했습니다.');
     };
@@ -59,13 +87,16 @@
     for (const t of parts) {
       const { id, isDrum } = t;
       const source = t.source != null ? voices.source[t.source] || {} : null;
-      const program = source?.program ?? t.program ?? 0;
+      const program = (jazz ? undefined : source?.program) ?? t.program ?? 0;
       const choice = settings[id] || {};
+      const programField = programKey(t);
       const row = document.createElement('div');
       row.className = 'voice-grid voice-row';
       const title = t.name || '트랙 ' + ((t.source ?? id) + 1);
       const detail = tracked ? 'CH ' + number((t.channel ?? (isDrum ? 9 : id % 9)) + 1)
-        + (isDrum ? ' · 드럼' : '') + (t.changes && source?.program == null && choice.program == null ? ' · 악기 변경 있음' : '')
+        + (isDrum && !(jazz && source) ? ' · 드럼' : '')
+        + (t.changes && source?.program == null && choice[programField] == null ? ' · 악기 변경 있음' : '')
+        + (jazz && source ? ' · 원곡 ' + nameOf(source.program ?? input.tracks[t.source].program, isDrum) : '')
         + (inherit && !source ? ' · 추가 파트' : '') : '';
       const heading = document.createElement('div');
       const name = document.createElement('b');
@@ -77,7 +108,7 @@
         heading.append(small);
       }
       row.append(heading);
-      function field(key, label, hint) {
+      function field(key, label, hint, property = key) {
         const container = document.createElement('label');
         const select = document.createElement('select');
         select.id = 'voice-' + id + '-' + key;
@@ -85,8 +116,8 @@
         select.add(new Option(hint, ''));
         select.onchange = () => {
           const next = { ...settings[id] };
-          if (!select.value) delete next[key];
-          else next[key] = key === 'program' ? Number(select.value) : select.value;
+          if (!select.value) delete next[property];
+          else next[property] = key === 'program' ? Number(select.value) : select.value;
           if (Object.keys(next).length) settings[id] = next;
           else delete settings[id];
           onChange();
@@ -97,7 +128,8 @@
         row.append(container);
         return select;
       }
-      const patch = field('program', '악기', (original ? '원본' : source ? '원곡' : '기본') + ' · ' + nameOf(program, isDrum));
+      const preset = original ? '원본' : jazz ? '재즈 밴드' : source ? '원곡' : '기본';
+      const patch = field('program', '악기', preset + ' · ' + nameOf(program, isDrum), programField);
       if (isDrum) {
         for (const [k, label] of Object.entries(JZ.DRUM_KITS)) patch.add(new Option(label + ' 키트', k));
       } else {
@@ -110,8 +142,8 @@
           patch.append(group);
         });
       }
-      patch.value = choice.program ?? '';
-      const p = choice.program ?? program;
+      patch.value = choice[programField] ?? '';
+      const p = choice[programField] ?? program;
       const sound = key => JZ.bankLabel(key, p, isDrum, tracked, !tracked && p === 38 && choice.program == null);
       const bank = field('set', '가상악기', (source?.set ? '원곡' : '기본') + ' · ' + sound(source?.set || setKey));
       const shown = new Set();
@@ -128,5 +160,5 @@
     if (focus) $(focus)?.focus({ preventScroll: true });
   }
 
-  JZ.drawInstruments = drawInstruments;
+  Object.assign(JZ, { drawInstruments, instrumentSummary });
 })(window);

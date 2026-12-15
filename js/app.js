@@ -420,11 +420,11 @@
     const added = arr.tracks?.filter(t => t.count && t.source == null).map(t => t.name);
     let detail;
     if (mode === 'piano') detail = '피아노 양손으로 선율과 반주를 연주합니다.';
-    else if (mode === 'original') detail = midi ? '원곡의 파트와 채널을 유지합니다.' : '원곡의 선율과 반주 두 파트로 연주합니다.';
+    else if (mode === 'original') detail = midi ? JZ.instrumentSummary(arr) : '원곡의 선율과 반주 두 파트로 연주합니다.';
+    else if (mode === 'band') detail = JZ.instrumentSummary(arr) + (added?.length ? ' · ' + added.join('·') + ' 추가' : '');
     else if (midi && added.length) detail = '원곡에 ' + added.join('·') + ' 파트를 더합니다.';
-    else if (midi) detail = mode === 'band' ? '원곡 악기가 코드, 베이스, 드럼을 맡습니다.' : '빈 MIDI 채널이 없어 원곡 파트만 연주합니다.';
-    else detail = mode === 'orchestra' ? '바이올린, 현악 합주, 첼로, 플루트, 호른과 하프가 연주합니다.'
-      : '멜로디와 코드 반주에 베이스와 드럼을 더합니다.';
+    else if (midi) detail = '빈 MIDI 채널이 없어 원곡 파트만 연주합니다.';
+    else detail = '바이올린, 현악 합주, 첼로, 플루트, 호른과 하프가 연주합니다.';
     $('active-style').textContent = currentDef().name;
     $('ensemble-detail').textContent = count + '개 파트 · ' + detail;
     $('bass').hidden = currentDef().bass !== 'jazz' || !arr.notes.some(n => n.part === 'bass');
@@ -795,6 +795,7 @@
 
   function voicesChanged(message) {
     syncVoices();
+    describeEnsemble();
     drawSound();
     if (message) setStatus(message);
     if (state.playing === 'arr') playArr(position());

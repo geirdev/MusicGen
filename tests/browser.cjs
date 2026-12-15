@@ -409,6 +409,11 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
     assert.deepEqual([...new Set(input.notes.filter(n => !n.track).map(n => n.program))], [66, 59]);
     assert.deepEqual(input.tracks.slice(0, 4).map(t => t.name), ['Melody', 'Chords', 'Bass', 'Drums']);
   }
+  function checkJazz(input) {
+    assert.deepEqual(input.tracks.map(t => [t.channel, t.program]), [[0, 56], [1, 0], [2, 32], [9, 32]]);
+    assert.deepEqual(input.tracks.map(t => t.name), ['Melody', 'Chords', 'Bass', 'Drums']);
+    assert.ok(input.notes.every(n => n.program === input.tracks[n.track].program && !n.bank));
+  }
   const style = () => page.inputValue('#style-list input:checked');
   async function checkGroove(arranged) {
     assert.equal(await style(), 'rnb');
@@ -438,11 +443,11 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
   checkOriginal(await current());
   await click('tab-band');
   assert.equal(await style(), 'bossa');
-  checkOriginal(await current());
+  checkJazz(await current());
   await page.click('#style-list label:has([value=rnb])');
   assert.match(await page.innerText('#ensemble-help'), /R&B/);
   const arranged = await current();
-  checkOriginal(arranged);
+  checkJazz(arranged);
   await checkGroove(arranged);
   await page.focus('#tab-band');
   await page.keyboard.press('ArrowRight');
@@ -480,6 +485,8 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
   const original = await current();
   checkOriginal(original);
   await checkGroove(original);
+  const music = a => a.notes.map(n => [n.track, n.pitch, n.start, n.dur, n.vel]);
+  assert.deepEqual(music(arranged), music(original));
   await page.locator('#file').setInputFiles({ name: 'saved.musicgen', mimeType: 'application/octet-stream', buffer: project });
   await page.waitForSelector('#voice-flute-program');
   assert.equal(await page.inputValue('#voice-flute-program'), '68');
@@ -565,5 +572,75 @@ test(engine + ' style and instrument choices remain independent across tabs, pla
   await click('stop');
   await click('tab-original');
   assert.deepEqual(await controls(), saved);
+  assert.deepEqual(errors, []);
+});
+
+test(engine + ' jazz programs switch with the players and survive changes, reset and project reload', async t => {
+  const JZ = require('./engine.cjs');
+  const { page, errors, save } = await openPage(t, '#arrange');
+  const click = id => page.click('#' + id);
+  const select = (id, value) => page.selectOption('#voice-' + id, value);
+  const label = id => page.innerText('#voice-' + id + '-program option:checked');
+  const programs = async () => {
+    const file = JZ.importMidi(await save('midi'), 'Export');
+    return file.tracks.map(t => t.program);
+  };
+  await click('open-library');
+  await click('midi-example');
+  await page.waitForSelector('#sound-original[aria-pressed=true]');
+  await click('to-arrange');
+  await page.click('#style-list label:has([value=rnb])');
+  await page.fill('#tempo', '88');
+  await page.fill('#swing', '29');
+  await click('ensemble-edit');
+  await select('track1-program', '24');
+  await select('track2-set', 'studio');
+  await click('to-arrange');
+  await click('tab-band');
+  assert.match(await page.innerText('#ensemble-detail'), /트럼펫, 그랜드 피아노, 더블베이스, 재즈 드럼/);
+  await click('ensemble-edit');
+  assert.match(await label('track0'), /재즈 밴드 · 트럼펫/);
+  assert.match(await label('track1'), /재즈 밴드 · 그랜드 피아노/);
+  assert.equal(await page.inputValue('#voice-track2-set'), 'studio');
+  assert.match(await page.innerText('#voice-rows'), /원곡 테너 색소폰/);
+  assert.doesNotMatch(await page.innerText('#voice-rows'), /악기 변경 있음/);
+  await click('play');
+  await page.waitForFunction(() => MusicGen.state.playing === 'arr' && Math.max(...MusicGen.player.analyser().getValue()) > -80);
+  await click('stop');
+  await select('track0-program', '65');
+  await select('track1-program', '26');
+  await select('mode', 'original');
+  assert.equal(await page.inputValue('#voice-track1-program'), '24');
+  assert.match(await label('track0'), /원곡 · 테너 색소폰/);
+  assert.match(await page.innerText('#voice-rows'), /악기 변경 있음/);
+  assert.deepEqual(await programs(), [66, 24, 32, 32]);
+  await select('mode', 'band');
+  assert.deepEqual(await programs(), [65, 26, 32, 32]);
+  const saved = await save('project');
+  await click('voice-reset');
+  assert.deepEqual(await programs(), [56, 0, 32, 32]);
+  await select('mode', 'original');
+  assert.deepEqual(await programs(), [66, 24, 32, 32]);
+  await page.locator('#file').setInputFiles({ name: 'jazz.musicgen', mimeType: 'application/octet-stream', buffer: saved });
+  await page.waitForFunction(() => MusicGen.state.mode === 'band' && !document.querySelector('dialog[open]'));
+  assert.deepEqual(await programs(), [65, 26, 32, 32]);
+  assert.equal(await page.inputValue('#voice-track2-set'), 'studio');
+  assert.deepEqual(await page.evaluate(() => {
+    const { state, player } = MusicGen;
+    const events = player._events(state.arr);
+    return [state.arr.style, state.arr.bpm, state.opts.swing,
+      ...state.arr.tracks.map((_, i) => events.find(n => n.track === i).voice.program)];
+  }), ['rnb', 88, 0.29, 65, 26, 32, 32]);
+  await select('mode', 'original');
+  await click('voice-reset');
+  await select('mode', 'band');
+  assert.deepEqual(await programs(), [65, 26, 32, 32]);
+  await click('to-arrange');
+  assert.match(await page.innerText('#ensemble-detail'), /알토 색소폰, 재즈 기타/);
+  await page.click('#style-list label:has([value=reggae])');
+  assert.deepEqual(await programs(), [65, 26, 32, 32]);
+  await click('tab-original');
+  assert.deepEqual(await programs(), [66, 4, 32, 32]);
+  assert.equal(await page.inputValue('#style-list input:checked'), 'reggae');
   assert.deepEqual(errors, []);
 });
