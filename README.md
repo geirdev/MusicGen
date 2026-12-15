@@ -1,6 +1,6 @@
 # MusicGen
 
-MusicGen runs in the browser with a Korean interface. Import MIDI, transcribe a recording or compose an original tune. Arrange it in one of nine band styles or nine solo piano genres, then edit the music and mix the parts.
+MusicGen runs in the browser with a Korean interface. Import MIDI, transcribe a recording or compose an original tune. Keep the original instrumentation, add a jazz rhythm section or orchestra, or write a two-hand piano arrangement. Edit the music and mix the parts in the browser.
 
 Save a `.musicgen` project to keep working later. Export MIDI, WAV, MP3 or a two-staff piano score in MusicXML.
 
@@ -26,7 +26,7 @@ Choose **작곡** in the top bar to write a new song. To import a file, choose *
 | 악보 | Read sheet music or the chord chart, follow playback or play from a measure |
 | 피아노롤 | See the individual parts, compare the source melody and play from a selected beat |
 | 작곡 | Choose a mood, key, meter and length, then generate a new melody and chords |
-| 편곡 | Choose a band style or solo piano genre, adjust rhythm and harmony, change the playing difficulty or generate another variation |
+| 편곡 | Choose instrumentation and playing style, adjust rhythm and harmony, change the piano difficulty or generate a variation |
 | 곡 편집 | Lock chords, rewrite sections, set the melody track and correct the recording's beat grid |
 | 사운드 | Choose instruments and sound libraries for each track or part, mix parts and adjust the equalizer |
 
@@ -42,12 +42,29 @@ MIDI files start in **원본 MIDI**. The player follows the original channels, n
 
 1. In **악기 설정**, choose an instrument in the **악기** column. Choosing **원본** follows all program changes in that track. A numbered instrument replaces them for the whole track.
 2. Choose the sound library independently in **가상악기**. For example, set the Chords track to grand piano and choose Yamaha C5, leaving the horn on GeneralUser GS. The **가상악기** tab sets a default for all rows marked **기본** in the selected version.
-3. In **편곡**, choose **원본 악기 가져오기** to copy the first instrument from each matching source track. The arrangement keeps its own notes and form. **편곡 기본값** returns to the style's instrumentation. Band and solo piano assignments are independent.
+3. Choose **편곡** to hear the arrangement. Imported parts automatically inherit each source instrument, including instrument changes and any per-track library choices. Use **원곡** in a row to follow the source again, or **설정 초기화** to reset the current arrangement's assignments and default library.
 4. In **원본 MIDI**, choose **원본으로 복원** to clear the per-track overrides. Switching songs clears assignments. Saving a project keeps both versions and the selected sound libraries.
+
+## Choosing instrumentation
+
+Choose **편곡 → 악기 구성** or use the selector in **사운드 → 편곡 → 악기 설정**. Changing instrumentation or playing style selects the arrangement for playback and export. You can switch back to **원본 MIDI** at any time.
+
+| Instrumentation | What the arranger plays |
+| --- | --- |
+| 원곡 스타일 | The default for imported MIDI. Keeps every sounding track, channel, instrument change and drum kit. Applies variations to the melody and adapts accompaniment to chord edits. Starts at the first musical bar. |
+| 재즈 스타일 | Keeps incoming parts and fills gaps in the rhythm section. Existing players take the intro and solo accompaniment. Without a MIDI file, the selected style supplies a full band. |
+| 오케스트라 | Adds sustained strings, cello, flute, horn and harp to the incoming parts. On a demo, composition or transcription, a violin takes the lead. |
+| 피아노 솔로 | Rewrites the piece for right and left hand with independent instrument settings, practice controls and a piano score. |
+
+[Instrumentation picker](docs/arrangement.jpg) · [Blue Hour with nine parts](docs/orchestra.jpg)
+
+**원곡 템포** starts at the main source tempo with a single theme. Choose a different playing style or use **새 변주 만들기** to vary the arrangement. Source track overrides stay attached to those tracks when switching between the three ensemble choices. Added parts use available MIDI channels, with channel 10 reserved for drums. When channels run out, the existing tracks take priority.
+
+Arranged MIDI carries bank and program changes, volume, pan, expression, sustain, reverb and chorus messages. Tracks sharing a channel have individual instrument rows and a common channel strip in the mixer. Use **원본 MIDI** for the original tempo map, pitch bends and exact performance timing.
 
 ## Reading the score
 
-Open **악보 → 오선보** for a lead sheet with melody and chords in band mode or both staves in piano mode. To change instrumentation, choose **편곡 → 피아노 솔로** or **밴드 편곡**. The score always shows the arrangement. Selecting **원곡 듣기** in the listening view plays the source and suspends score tracking.
+Open **악보 → 오선보** for a lead sheet with melody and chords or both staves in piano mode. The score always shows the arrangement. Selecting **원곡 듣기** in the listening view plays the source and suspends score tracking.
 
 - Click a measure to play from there. **자동 넘김** turns pages during playback. Paging manually while listening turns this option off so you can look ahead.
 - Choose a zoom level for larger or smaller notation. **잔음 정리** simplifies overlapping sustains within each hand for reading. Turn it off to see the full quantized lengths. It leaves playback and MusicXML unchanged.
@@ -77,9 +94,9 @@ The editor and playback loop use different bar numbers.
 
 Mute and solo affect the arrangement exports, including MIDI and MusicXML. Mixer levels, pan, reverb and EQ affect playback and the WAV/MP3 files. The player volume control affects listening only. Audio export runs in a separate browser frame. Cancelling a render leaves playback available.
 
-## Band styles
+## Playing styles
 
-Picking a style resets tempo, swing, harmony and form to that style's defaults.
+Picking a style resets tempo, swing, harmony and form to that style's defaults. The instruments below describe the generated band. Imported MIDI keeps its own instruments on existing tracks.
 
 MusicGen can count a slow song in double time, or a fast song in half time for styles such as R&B and reggae. It then fits the tempo to the style's range. The melody may speed up or slow down when the source falls outside that range.
 
@@ -234,7 +251,7 @@ node tests/browser.cjs
 MUSICGEN_BROWSER=webkit node tests/browser.cjs
 ```
 
-Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, composition and its saved settings, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. They also verify local trio playback, reuse of decoded samples and stereo WAV output across rendering intervals. Online instruments, audio transcription and MP3 encoding require separate online checks.
+Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, composition and its saved settings, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. They also verify local trio playback, reuse of decoded samples, MIDI part retention across instrumentations, per-channel mixing and stereo WAV output across rendering intervals. Online instruments, audio transcription and MP3 encoding require separate online checks.
 
 ## Files
 
@@ -257,7 +274,8 @@ js/gm.js           Channel controls and General MIDI playback
 js/gm-worklet.js   SoundFont synthesizer in the audio thread
 js/harmony.js      Chord colors, substitutions and scales
 js/rhythm.js       Comping, bass lines and drum patterns
-js/arrange.js      Band form, melodic variation, soloing and performance timing
+js/arrange.js      Form, melodic variation, soloing and performance timing
+js/ensemble.js     Source parts, jazz rhythm section and orchestral lines
 js/piano.js        Solo piano arrangement engine and genres
 js/compose.js      Original song composer
 js/editor.js       Chord overrides, edit controls and undo history
