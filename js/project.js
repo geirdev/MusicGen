@@ -1,4 +1,4 @@
-// 프로젝트는 버전이 있는 JSON 앞부분과 선택적인 원본 녹음으로 구성한다.
+// 프로젝트는 버전이 있는 JSON 앞부분과 선택적인 원본 오디오 또는 MIDI 파일로 구성한다.
 // 오디오를 base64로 복제하거나 편곡을 다시 직렬화하지 않는다.
 (function (root) {
   const JZ = root.JZ;
@@ -10,11 +10,25 @@
     if (!value) throw new Error('지원하지 않거나 손상된 MusicGen 프로젝트입니다.');
   }
 
-  function packProject(data, audioFile = null) {
+  function packProject(data, sourceFile = null) {
     const json = new TextEncoder().encode(JSON.stringify(data));
     const len = new DataView(new ArrayBuffer(4));
     len.setUint32(0, json.length, true);
-    return new Blob([magic, len.buffer, json, audioFile || ''], { type: 'application/octet-stream' });
+    return new Blob([magic, len.buffer, json, sourceFile || ''], { type: 'application/octet-stream' });
+  }
+
+  function validateVoices(voices, tracks) {
+    check(has(JZ.SOUND_SETS, voices.sourceSet));
+    for (const [scope, keys] of [['piano', ['melody', 'comp']], ['band', Object.keys(JZ.defaultMix())], ['source', null]]) {
+      const settings = voices[scope];
+      check(settings && typeof settings === 'object' && !Array.isArray(settings));
+      for (const [key, choice] of Object.entries(settings)) {
+        check(keys ? keys.includes(key) : String(+key) === key && integer(+key, 0, tracks.length - 1));
+        check(choice && typeof choice === 'object' && !Array.isArray(choice));
+        if (choice.program != null) check(integer(choice.program, 0, 127));
+        if (choice.set != null) check(has(JZ.SOUND_SETS, choice.set));
+      }
+    }
   }
 
   function validateNotes(notes, max) {
@@ -60,6 +74,10 @@
     const offset = 9 + new DataView(head).getUint32(5, true);
     check(offset <= file.size);
     const data = JSON.parse(await file.slice(9, offset).text());
+    if (data.source === 'midi' && file.size > offset) {
+      data.midiFile = file.slice(offset, file.size, 'audio/midi');
+      data.input = JZ.importMidi(new Uint8Array(await data.midiFile.arrayBuffer()), data.input.name);
+    } else data.midiFile = null;
     const { source, input, opts, eq, mix, mode, seed, setKey, track } = data;
     check(['composed', 'audio', 'midi', 'demo'].includes(source) && ['band', 'piano'].includes(mode));
     check(has(JZ.STYLES, opts.style) && has(JZ.PIANO_GENRES, opts.genre) && has(JZ.SOUND_SETS, setKey));
@@ -92,6 +110,17 @@
     } else {
       validateNotes(input.notes, 1e8);
       check(Array.isArray(input.tracks) && input.notes.every(n => n.track < input.tracks.length));
+      if (source === 'midi') {
+        for (const t of input.tracks) {
+          check(t && (t.channel == null || integer(t.channel, 0, 15)) && (t.program == null || integer(t.program, 0, 127)));
+        }
+        check(input.notes.every(n => n.program == null || integer(n.program, 0, 127)));
+        for (const t of input.tempos || []) check(between(t.beat, 0, 1e8) && between(t.bpm, 1, 6e7));
+        for (const c of input.controls || []) {
+          check(between(c.beat, 0, 1e8) && integer(c.channel, 0, 15));
+          check(c.cc == null ? integer(c.bend, 0, 16383) : integer(c.cc, 0, 127) && integer(c.value, 0, 127));
+        }
+      }
       check(track === 'auto' || (String(Number(track)) === track && integer(Number(track), 0, input.tracks.length - 1)));
       for (const s of input.timeSigs || []) check(between(s.beat, 0, 1e8) && integer(s.num, 1, 255) && integer(s.den, 1, 65536));
       const sourceInput = source === 'audio' ? JZ.retimeAudio(input, data.grid) : input;
@@ -100,6 +129,8 @@
       if (source === 'audio') data.song.grid = data.grid;
       data.song.overrides = data.overrides;
     }
+    data.voices ??= JZ.defaultVoices();
+    validateVoices(data.voices, source === 'midi' ? input.tracks : []);
     validateSong(data.song);
     data.audio = data.audioFile = null;
     if (source === 'audio') {

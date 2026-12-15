@@ -24,6 +24,11 @@
     seed: 1,
     source: null, // 'demo' | 'midi' | 'audio' | 'composed'
     audio: null, // 오디오로 들어온 곡의 원본 소리
+    midi: null, // 편곡·분석과 분리한 원본 연주
+    midiFile: null,
+    preferOriginal: false,
+    voices: JZ.defaultVoices(),
+    voicesRevision: 0,
     composeOpts: null,
     playing: null, // 'arr' | 'original' | null
     mode: 'band', // 'band' | 'piano'
@@ -148,6 +153,10 @@
     $('loop-start').value = 1;
     $('loop-end').value = 4;
     state.source = source;
+    state.midi = source === 'midi' ? JZ.midiPerformance(input) : null;
+    state.midiFile = null;
+    state.preferOriginal = !!state.midi;
+    state.voices = JZ.defaultVoices();
     showBeatTools();
     state.audio = audio;
     state.audioFile = null;
@@ -180,11 +189,11 @@
       return;
     }
     try {
-      const midi = new Midi(await file.arrayBuffer());
-      loadInput(JZ.fromMidi(midi, file.name.replace(/\.(mid|midi)$/i, '')), 'midi');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      loadInput(JZ.importMidi(bytes, file.name.replace(/\.(mid|midi)$/i, '')), 'midi');
+      state.midiFile = file;
       markDemo(null);
-      const hint = $('melody-pick').hidden ? '' : " '곡 편집 → 원곡 정보'에서 트랙을 바꿀 수 있습니다.";
-      setStatus(`${currentDef().name} 스타일로 편곡했습니다. 멜로디는 ${describeMelody()}입니다.${hint}`);
+      setStatus(`원본 MIDI ${state.input.tracks.length}개 트랙을 열었습니다. 사운드 → 악기 설정에서 트랙별로 소리를 바꿀 수 있습니다.`);
     } catch (e) {
       console.error(e);
       setStatus(e.message && /[가-힣]/.test(e.message) ? e.message : '이 파일은 MIDI로 읽을 수 없습니다. 다른 .mid 파일로 시도해 보세요.', true);
@@ -217,7 +226,8 @@
   }
 
   function updateSourceExport() {
-    $('project-hint').textContent = state.source === 'audio' ? '.musicgen, 원본 녹음 포함' : '.musicgen, 곡과 편집 설정';
+    $('project-hint').textContent = state.source === 'audio' ? '.musicgen, 원본 녹음 포함'
+      : state.midi ? '.musicgen, 원본 MIDI와 악기 설정' : '.musicgen, 곡과 편집 설정';
     const show = state.source === 'audio' || state.source === 'composed';
     $('export-source').hidden = !show;
     $('export-source-label').textContent = state.source === 'audio' ? '오디오를 바꾼 MIDI' : '작곡한 곡을 MIDI로';
@@ -505,6 +515,7 @@
     const song = JZ.rescale(state.song, state.timeScale);
     const o = { ...state.opts, seed: state.seed };
     state.arr = state.mode === 'piano' ? JZ.arrangePiano(song, o) : JZ.arrange(song, o);
+    syncVoices();
     loopRange();
     currentChord = JZ.ARR.makeChordAt(state.arr.chords);
     roll.setData(state.arr, song);
@@ -512,6 +523,7 @@
     renderFacts();
     if (paused?.mode === 'arr') paused.position = Math.min(paused.position, state.arr.total - 0.01);
     renderTrack();
+    updateTransport();
     refreshView(document.body.dataset.view);
     if (resumeAt != null) playArr(barStart(resumeAt));
   }
@@ -533,12 +545,12 @@
       // 불러오는 동안 세트를 바꿨다면 새 세트의 샘플까지 준비한다.
       let key, missing;
       do {
-        key = player.setKey;
+        key = state.voicesRevision;
         missing = arr ? await player.prepare(arr, msg => {
           if (request === playRequest) setStatus(msg);
         }) : [];
         if (request !== playRequest) return false;
-      } while (key !== player.setKey);
+      } while (key !== state.voicesRevision);
       if (missing.length) setStatus(`${missing.join(', ')} 샘플 일부를 불러오지 못했습니다. 가능한 소리로 연주합니다.`, true);
       else if (/불러오는 중/.test($('status').textContent)) setStatus('');
       return true;
@@ -567,6 +579,10 @@
     if (state.source === 'audio' && state.audio) {
       if (!await preparePlayback(null)) return;
       player.playAudio(state.audio, from);
+    } else if (state.midi) {
+      const source = state.midi;
+      if (!await preparePlayback(source) || source !== state.midi) return;
+      player.play(source, from);
     } else {
       const song = state.song;
       const notes = song.original.map(n => ({
@@ -580,8 +596,9 @@
   }
 
   let paused = null;
-  const originalMode = () => (state.playing || paused?.mode) === 'original';
-  const secondsPerBeat = () => originalMode() ? (state.audio ? 1 : 60 / state.song.bpm) : 60 / state.arr.bpm;
+  const originalMode = () => (state.playing || paused?.mode || (state.preferOriginal ? 'original' : 'arr')) === 'original';
+  const midiMode = () => !!state.midi && originalMode();
+  const secondsPerBeat = () => originalMode() ? (state.audio || state.midi ? 1 : 60 / state.song.bpm) : 60 / state.arr.bpm;
   const position = () => state.playing ? player.position() : paused?.position ?? 0;
   let duration = 0;
   const timeline = JZ.createTimeline(fmtTime, jumpTo);
@@ -619,16 +636,25 @@
   }
 
   function setPlaying(mode, at = null) {
-    const switched = originalMode() !== ((mode || at?.mode) === 'original');
+    const before = originalMode();
+    if (state.midi && (mode || at)) state.preferOriginal = (mode || at.mode) === 'original';
     state.playing = mode;
     paused = at;
+    updateTransport();
+    if (before !== originalMode()) {
+      renderTrack();
+      if (document.body.dataset.view === 'sound') drawSound();
+    }
+    updateClock();
+  }
+
+  function updateTransport() {
+    const mode = state.playing;
     document.body.classList.toggle('playing', !!mode);
     $('play-icon').setAttribute('d', mode ? 'M6 5h4.5v14H6zM13.5 5H18v14h-4.5z' : 'M7 4.5v15l13-7.5z');
     $('play').setAttribute('aria-label', mode ? '일시 정지' : originalMode() ? '원곡 재생' : '편곡 재생');
     $('original').setAttribute('aria-pressed', originalMode());
-    $('original').textContent = originalMode() ? '편곡 듣기' : '원곡 듣기';
-    if (switched) renderTrack();
-    updateClock();
+    $('original').textContent = originalMode() ? '편곡 듣기' : state.midi ? '원본 MIDI 듣기' : '원곡 듣기';
   }
 
   player.onEnd = () => setPlaying(null);
@@ -643,11 +669,12 @@
     const { arr, song } = state;
     const original = originalMode();
     const bpm = original ? song.bpm : arr.bpm;
-    const type = original ? '원곡' : (state.mode === 'piano' ? '피아노 솔로' : '밴드 편곡') + '  ·  ' + currentDef().name;
+    const type = original ? (state.midi ? '원본 MIDI  ·  ' + state.input.tracks.length + '개 트랙' : '원곡')
+      : (state.mode === 'piano' ? '피아노 솔로' : '밴드 편곡') + '  ·  ' + currentDef().name;
     $('mini-info').textContent = $('brand').textContent = type;
     $('track-info').textContent = [JZ.keyName(song.key), arr.meter + '/4', bpm + ' BPM'].join('   ·   ');
-    duration = original ? (state.audio?.duration || JZ.endOf(song.original) * 60 / bpm) : arr.total * 60 / bpm;
-    timeline.set(duration, original ? song.original : arr.notes, original && state.audio);
+    duration = original ? (state.audio?.duration || state.midi?.total || JZ.endOf(song.original) * 60 / bpm) : arr.total * 60 / bpm;
+    timeline.set(duration, original ? state.midi?.notes || song.original : arr.notes, original && state.audio);
   }
 
   function refreshView(view) {
@@ -659,7 +686,7 @@
       else if (!chart) chart = JZ.renderChart($('chart'), state.arr, seek);
     }
     if (view === 'edit') editor.draw();
-    if (view === 'sound' && !$('view-eq').hidden) eqUI.resize();
+    if (view === 'sound') drawSound();
     updateClock();
   }
 
@@ -700,19 +727,55 @@
     }
   }
 
-  function selectSoundSet(key, announce) {
-    player.setSoundSet(key);
-    store.set('soundset', key);
-    for (const r of document.querySelectorAll('input[name="soundset"]')) r.checked = r.value === key;
-    if (!announce) return;
-    const name = JZ.SOUND_SETS[key].name;
-    if (state.playing === 'arr') {
-      setStatus(`${name} 소리로 바꿨습니다.`);
-      playArr(barStart(player.position()));
-    } else if (state.playing === 'original' && !state.audio) {
-      playOriginal(position());
-    } else setStatus(`${name} 소리로 바꿨습니다.`);
+  function syncVoices() {
+    state.voicesRevision++;
+    state.arr.voices = state.voices[state.mode];
+    if (state.midi) {
+      state.midi.voices = state.voices.source;
+      state.midi.setKey = state.voices.sourceSet;
+    }
   }
+
+  function drawSound() {
+    const source = midiMode();
+    const key = source ? state.voices.sourceSet : player.setKey;
+    $('sound-target').hidden = !state.midi;
+    $('sound-original').setAttribute('aria-pressed', source);
+    $('sound-arranged').setAttribute('aria-pressed', !source);
+    $('mix-source-hint').hidden = !source;
+    if (!$('view-voices').hidden) JZ.drawInstruments(state, source, key, voicesChanged);
+    if (!$('view-sets').hidden) {
+      $('set-help').textContent = (source ? '원본 MIDI' : '편곡') + '의 기본 가상악기를 선택하세요. 악기 설정에서 따로 지정한 가상악기는 유지됩니다.';
+      for (const r of document.querySelectorAll('input[name="soundset"]')) r.checked = r.value === key;
+    }
+    if (!$('view-eq').hidden) eqUI.resize();
+  }
+
+  function voicesChanged(message) {
+    syncVoices();
+    drawSound();
+    if (message) setStatus(message);
+    if (state.playing === 'arr') playArr(position());
+    else if (state.playing === 'original' && !state.audio) playOriginal(position());
+  }
+
+  function selectSoundSet(key, announce) {
+    if (announce && midiMode()) state.voices.sourceSet = key;
+    else {
+      player.setSoundSet(key);
+      store.set('soundset', key);
+    }
+    if (announce) voicesChanged(JZ.SOUND_SETS[key].name + ' 소리로 바꿨습니다.');
+  }
+
+  function selectTarget(mode) {
+    if (!state.midi || (mode === 'original') === originalMode()) return;
+    const resume = state.playing;
+    stop({ mode, position: 0 });
+    if (resume) togglePlay();
+  }
+  $('sound-original').onclick = () => selectTarget('original');
+  $('sound-arranged').onclick = () => selectTarget('arr');
 
   // ---------- 이퀄라이저 ----------
 
@@ -776,6 +839,9 @@
       setModeTab(data.mode);
       useSong(data.song, data.input, data.source, data.audio);
       state.audioFile = data.audioFile;
+      state.midiFile = data.midiFile;
+      state.voices = data.voices;
+      state.preferOriginal = !!state.midi && !!data.original;
       state.seed = data.seed;
       state.song.selectedTrack = data.track;
       $('melody-track').value = data.track;
@@ -821,11 +887,13 @@
   }
 
   function renderAudio(kind) {
-    const name = `${fileBase()}.${kind}`;
-    const setName = JZ.SOUND_SETS[player.setKey].name;
+    const source = midiMode();
+    const music = source ? state.midi : state.arr;
+    const name = (source ? safeName(music.name) + '_원본' : fileBase()) + '.' + kind;
+    const setName = JZ.SOUND_SETS[music.setKey || player.setKey].name;
     return runJob(`${kind.toUpperCase()}로 저장하는 중`, `${setName} 소리와 이퀄라이저로 곡 전체를 만듭니다.`, async (signal, update) => {
-      const blob = await JZ.renderFile(state.arr, {
-        kind, signal, setKey: player.setKey, eq: player.eq, mix: mixer.value, muted: applyMutes(),
+      const blob = await JZ.renderFile(music, {
+        kind, signal, setKey: player.setKey, eq: player.eq, mix: mixer.value, muted: source ? {} : applyMutes(),
         buffers: player.bankMaps,
         onStatus: msg => update(0, msg), onProgress: update,
       });
@@ -835,14 +903,15 @@
     });
   }
 
-  function doExport(kind) {
+  async function doExport(kind) {
     closeMenu();
     if (!state.arr) return;
     if (regenTimer) regenerate();
     if (kind === 'project') {
       const snapshot = {
         source: state.source, mode: state.mode, opts: state.opts, seed: state.seed,
-        input: state.input ? { ...state.input, audio: undefined } : null,
+        input: state.midiFile ? { name: state.input.name } : state.input ? { ...state.input, audio: undefined } : null,
+        voices: state.voices, original: midiMode(),
         song: state.source === 'composed' || state.song.edited ? state.song : undefined,
         composeOpts: state.source === 'composed' ? state.composeOpts : null,
         grid: state.song.grid, overrides: state.song.overrides, track: $('melody-track').value,
@@ -850,12 +919,24 @@
         loop: { on: $('loop').checked, from: +$('loop-start').value, to: +$('loop-end').value },
         outline: $('show-original').checked,
       };
-      download(JZ.packProject(snapshot, state.audioFile), safeName(state.song.name) + '.musicgen');
+      download(JZ.packProject(snapshot, state.midiFile || state.audioFile), safeName(state.song.name) + '.musicgen');
       setStatus('프로젝트를 저장했습니다. 파일을 놓으면 이어서 작업할 수 있어요.');
     } else if (kind === 'score') {
       const name = fileBase() + '.musicxml';
       download(new Blob([JZ.exportMusicXML(state.arr, applyMutes())], { type: 'application/vnd.recordare.musicxml+xml' }), name);
       setStatus(`${name} 악보를 저장했습니다. 16분음표 단위로 정리한 악보입니다.`);
+    } else if (kind === 'midi' && midiMode()) {
+      const { input, midiFile, voices } = state;
+      const name = safeName(input.name) + '_원본.mid';
+      try {
+        const bytes = midiFile
+          ? JZ.exportSourceMidi(new Uint8Array(await midiFile.arrayBuffer()), input.tracks, voices.source)
+          : JZ.exportSongMidi(state.song, input.tracks.map((t, i) => ({ ...t, program: voices.source[i]?.program ?? t.program })));
+        download(new Blob([bytes], { type: 'audio/midi' }), name);
+        setStatus(name + '로 저장했습니다.');
+      } catch {
+        setStatus('원본 MIDI를 저장하지 못했습니다.', true);
+      }
     } else if (kind === 'midi') {
       const name = `${fileBase()}.mid`;
       download(new Blob([JZ.exportMidi(state.arr, applyMutes())], { type: 'audio/midi' }), name);
@@ -870,6 +951,11 @@
   const menu = $('export-menu');
   const menuItems = () => [...menu.querySelectorAll('[role="menuitem"]')].filter((b) => !b.hidden);
   function openMenu() {
+    for (const kind of ['midi', 'wav', 'mp3']) {
+      const title = menu.querySelector('[data-export="' + kind + '"] b');
+      title.textContent = (midiMode() ? '원본을 ' : '편곡을 ') + kind.toUpperCase() + '로';
+    }
+    $('export-score').hidden = midiMode() || state.mode !== 'piano';
     menu.hidden = false;
     $('export').setAttribute('aria-expanded', 'true');
     menuItems()[0].focus();

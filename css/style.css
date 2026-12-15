@@ -562,3 +562,43 @@ input[type="number"] {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
+
+/* 원곡 트랙과 편곡 파트의 악기 배정 */
+#sound-target { display: flex; background: #080c14; border-radius: 10px; padding: 4px; gap: 2px; }
+#sound-target button { padding: 7px 18px; font-size: 14px; font-weight: 600; border-radius: 7px; color: var(--muted); }
+#sound-target [aria-pressed="true"] { color: var(--accent); background: #303747; }
+.voice-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.voice-tools h3 { font-size: 17px; margin-right: auto; }
+.voice-grid {
+  display: grid; align-items: center; grid-template-columns: minmax(120px, 0.72fr) minmax(0,1.2fr) minmax(0,1fr);
+  column-gap: clamp(12px, 2vw, 32px);
+}
+.voice-head, .voice-row small, .voice-row label > span { font-size: 13px; color: var(--muted); }
+.voice-head { margin-bottom: 7px; }
+.voice-row { border-top: 1px solid #ffffff14; padding: 15px 0; }
+.voice-row b, .voice-row small { display: block; overflow-wrap: anywhere; }
+.voice-row small { margin-top: 3px; font-variant-numeric: tabular-nums; }
+.voice-row label, .voice-row select { min-width: 0; }
+.voice-row label > span { display: none; }
+.voice-row select { min-height: 42px; padding-inline: 12px; text-overflow: ellipsis; }
+.voice-row select:has(option:checked:not([value=""])) { border-color: #f9c56d77; }
+#voice-help { margin-top: 10px; }
+@media (max-width: 700px) {
+  #sound-target button { padding: 7px 12px; font-size: 13px; }
+  #view-sound .subnav { justify-content: space-between; gap: 6px; }
+  #view-sound .subnav button { font-size: clamp(12px, 3.6vw, 14px); padding-inline: 1px; }
+  .voice-tools { margin-bottom: 14px; }
+  .voice-tools h3 { font-size: 15px; }
+  .voice-tools:has(#voice-copy:not([hidden])) h3 { width: 100%; }
+  .voice-head { display: none; }
+  .voice-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px; padding: 14px 0; }
+  .voice-row > div { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .voice-row small { margin: 0; font-size: 12px; text-align: end; }
+  .voice-row label > span { display: block; margin-bottom: 4px; font-size: 12px; }
+  .voice-row select { font-size: 13px; padding-inline: 5px; }
+}
+@media (max-width: 440px) {
+  .voice-row { grid-template-columns: minmax(0, 1fr); }
+  .voice-row label { display: grid; align-items: center; grid-template-columns: 58px minmax(0, 1fr); }
+  .voice-row label > span { margin-bottom: 0; }
+}

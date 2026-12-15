@@ -60,6 +60,7 @@ test(engine + ' local import, edits, export and project restore', async t => {
   await page.selectOption('#difficulty', 'intermediate');
   await page.check('#pedal');
   await page.click('#to-sound');
+  await page.click('#to-mix');
   await page.fill('#mix-comp-db', '-12');
   await page.click('#repeat');
   await page.check('#loop');
@@ -301,5 +302,76 @@ test(engine + ' offline studio playback and stereo export across render boundari
   assert.ok(stats.stereo > 0.05, 'stereo recordings were mixed down to mono');
   assert.ok(stats.boundary > 0.01 && stats.later > 1, 'missing music at or after the 5s boundary');
   assert.equal(requests.length, count, 'render should reuse decoded samples');
+  assert.deepEqual(errors, []);
+});
+
+test(engine + ' MIDI original, per-track voices, arranged parts, project recovery and offline audio', async t => {
+  require('./engine.cjs');
+  const combo = require('./midi-fixture.cjs');
+  const bytes = combo();
+  const { page, errors, save } = await openPage(t, '#sound');
+  const open = (name, buffer) => page.locator('#file').setInputFiles({ name, mimeType: 'application/octet-stream', buffer });
+  const click = id => page.click('#' + id);
+  const set = (id, value) => page.selectOption('#voice-' + id, value);
+  const selected = id => page.inputValue('#voice-' + id);
+  const read = bytes => new Midi(bytes).tracks.map(tr => [tr.channel, tr.instrument.number]);
+  await open('Combo.mid', bytes);
+  await page.waitForSelector('#sound-original[aria-pressed=true]');
+  assert.equal(await page.locator('.voice-row').count(), 3);
+  assert.equal(await page.locator('#voice-0-program option').count(), 129);
+  assert.equal(await page.locator('#voice-2-program option').count(), 14);
+  assert.equal(await page.innerText('#total-time'), '0:10');
+  await click('play');
+  await page.waitForFunction(() => MusicGen.state.playing === 'original' && Math.max(...MusicGen.player.analyser().getValue()) > -80);
+  await click('stop');
+  assert.deepEqual(await save('midi'), bytes);
+  const wav = await save('wav');
+  assert.equal(wav.readUInt16LE(22), 2);
+  assert.equal(wav.length, 44 + 13 * 44100 * 4);
+  let left = 0, right = 0;
+  for (let i = 44; i < wav.length; i += 4) {
+    left += wav.readInt16LE(i) ** 2;
+    right += wav.readInt16LE(i + 2) ** 2;
+  }
+  assert.ok(left > right * 1.5 && right > 1e6, 'the source MIDI pan should be audible');
+  await set('0-program', '56');
+  await set('1-program', '32');
+  await set('1-set', 'studio');
+  await set('2-program', '40');
+  assert.deepEqual(read(await save('midi')), [[2, 56], [4, 32], [9, 40]]);
+  await click('play');
+  await page.waitForFunction(() => MusicGen.state.playing === 'original' && MusicGen.player.g.insts['original:studio/bass']);
+  await click('sound-arranged');
+  await page.waitForFunction(() => MusicGen.state.playing === 'arr');
+  await click('stop');
+  await click('voice-copy');
+  assert.equal(await selected('melody-program'), '56');
+  await set('comp-program', '48');
+  await set('comp-set', 'gs');
+  await click('to-sets');
+  await page.click('.set-card:has(input[value=gs])');
+  await click('to-voices');
+  assert.deepEqual(read(await save('midi')), [[0, 56], [1, 48], [2, 32], [9, 40]]);
+  await click('sound-original');
+  assert.equal(await selected('1-set'), 'studio');
+  const project = await save('project');
+  await click('to-listen');
+  await page.click('[data-id=fly]');
+  await open('Combo.musicgen', project);
+  await page.waitForFunction(() => MusicGen.state.source === 'midi' && !document.querySelector('dialog[open]'));
+  await click('to-sound');
+  assert.equal(await selected('0-program'), '56');
+  assert.equal(await selected('1-set'), 'studio');
+  assert.equal(await selected('2-program'), '40');
+  await click('voice-reset');
+  assert.deepEqual(await save('midi'), bytes);
+  await click('sound-arranged');
+  assert.equal(await selected('comp-program'), '48');
+  assert.equal(await selected('comp-set'), 'gs');
+  assert.equal(await page.evaluate(() => MusicGen.player.setKey), 'gs');
+  for (const width of [320, 390, 720, 1280]) {
+    await page.setViewportSize({ width, height: 820 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
   assert.deepEqual(errors, []);
 });

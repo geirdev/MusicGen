@@ -45,3 +45,16 @@ test('project rejects invalid practice settings, timing and edited accompaniment
     await assert.rejects(JZ.readProject(JZ.packProject(a)), /프로젝트/);
   }
 });
+
+test('instrument maps are optional and reject invalid programs, providers and track IDs', async () => {
+  const old = await JZ.readProject(JZ.packProject(snapshot()));
+  assert.deepEqual(old.voices, JZ.defaultVoices());
+  for (const invalid of [
+    { band: { melody: { program: 128 } } }, { piano: { comp: { set: 'bad' } } },
+    { source: { 0: { program: 1 } } }, { sourceSet: 'constructor' },
+    { piano: { drums: { set: 'gs' } } },
+  ]) {
+    const data = { ...snapshot(), voices: { ...JZ.defaultVoices(), ...invalid } };
+    await assert.rejects(JZ.readProject(JZ.packProject(data)), /프로젝트/);
+  }
+});

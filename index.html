@@ -379,14 +379,32 @@
     </section>
 
     <section id="view-sound" class="page" role="tabpanel" aria-labelledby="to-sound" hidden>
-      <div class="page-head"><h2>사운드</h2></div>
+      <div class="page-head">
+        <h2>사운드</h2>
+        <div id="sound-target" role="group" aria-label="재생 및 악기 설정 대상" hidden>
+          <button type="button" id="sound-original" aria-pressed="false">원본 MIDI</button>
+          <button type="button" id="sound-arranged" aria-pressed="true">편곡</button>
+        </div>
+      </div>
       <div class="panel">
         <div class="subnav" role="tablist" aria-label="사운드 설정">
-          <button type="button" id="to-mix" role="tab" aria-controls="view-mix" aria-selected="true" tabindex="0">파트 믹서</button>
-          <button type="button" id="to-sets" role="tab" aria-controls="view-sets" aria-selected="false" tabindex="-1">악기 소리</button>
-          <button type="button" id="to-eq" role="tab" aria-controls="view-eq" aria-selected="false" tabindex="-1">이퀄라이저</button>
+          <button type="button" id="to-voices" role="tab" aria-controls="view-voices" aria-selected="true" tabindex="0">악기 설정</button>
+          <button type="button" id="to-sets" role="tab" aria-controls="view-sets" aria-selected="false" tabindex="-1">가상악기</button>
+          <button type="button" id="to-mix" role="tab" aria-controls="view-mix" aria-selected="false" tabindex="-1">파트 믹서</button>
+          <button type="button" id="to-eq" role="tab" aria-controls="view-eq" aria-selected="false" tabindex="-1" aria-label="이퀄라이저">EQ</button>
         </div>
-        <section id="view-mix" class="subpage" role="tabpanel" aria-labelledby="to-mix">
+        <section id="view-voices" class="subpage" role="tabpanel" aria-labelledby="to-voices">
+          <div class="voice-tools">
+            <h3 id="voice-title"></h3>
+            <button type="button" id="voice-copy" class="ghost small" hidden>원본 악기 가져오기</button>
+            <button type="button" id="voice-reset" class="ghost small">초기화</button>
+          </div>
+          <div class="voice-grid voice-head" aria-hidden="true"><span id="voice-part">파트</span><span>악기</span><span>가상악기</span></div>
+          <div id="voice-rows"></div>
+          <p class="hint" id="voice-help"></p>
+        </section>
+        <section id="view-mix" class="subpage" role="tabpanel" aria-labelledby="to-mix" hidden>
+          <p class="section-sub" id="mix-source-hint" hidden>파트 믹서는 편곡에 적용됩니다. 위에서 ‘편곡’을 선택해 들어 보세요.</p>
           <fieldset class="control parts" id="parts">
             <legend>들을 파트</legend>
             <label class="part-melody"><input type="checkbox" value="melody" checked><span data-band="멜로디" data-piano="오른손">멜로디</span></label>
@@ -399,8 +417,8 @@
           <p class="hint">솔로는 선택한 파트만 들려줍니다. 음량·좌우·리버브는 재생과 WAV·MP3에 적용됩니다.</p>
         </section>
         <section id="view-sets" class="subpage" role="tabpanel" aria-labelledby="to-sets" hidden>
-          <p class="section-sub">스튜디오의 그랜드 피아노, 더블베이스와 재즈 드럼은 인터넷 없이도 연주할 수 있습니다.</p>
-          <div class="set-list" id="set-list" role="radiogroup" aria-label="악기 소리 세트"></div>
+          <p class="section-sub" id="set-help"></p>
+          <div class="set-list" id="set-list" role="radiogroup" aria-label="기본 가상악기"></div>
           <footer class="credits">
             <details>
               <summary>사용한 소리와 라이선스</summary>
@@ -518,6 +536,7 @@
   <script src="js/sheet.js"></script>
   <script src="js/project.js"></script>
   <script src="js/mixer.js"></script>
+  <script src="js/instruments.js"></script>
   <script src="js/workspace.js"></script>
   <script src="js/cover.js"></script>
   <script src="js/timeline.js"></script>

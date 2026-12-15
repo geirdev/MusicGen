@@ -68,6 +68,32 @@
     return { melody: lead, comp, bass, drums: tracks.find(t => t.isDrum) };
   }
 
+  // 메뉴에 표시한 음원과 재생기가 쓰는 음원이 같아야 한다.
+  function resolveBank(key, program, kit, source, styleSub = false) {
+    const set = JZ.SOUND_SETS[key];
+    if (key === 'gs') return 'gs';
+    if (kit) {
+      if (key === 'studio' && (program === 0 || program === 32)) return null;
+      return source || program !== 0 ? 'gs' : null;
+    }
+    if (key === 'studio' && (program === 0 || program === 32)) return null;
+    if (program === 0 && set.piano === 'salamander') return 'salamander';
+    if (styleSub) return null;
+    if (!set.gm || (key === 'studio' && !aliases[program])) return aliases[program] && !set.gm ? null : 'gs';
+    return (set.dense ? 'dense:' : '') + set.gm + '/' + GM_FILES[program];
+  }
+
+  function bankLabel(key, program, kit, source, styleSub) {
+    const bank = resolveBank(key, program, kit, source, styleSub);
+    if (bank === 'gs') return 'GeneralUser GS';
+    if (bank === 'salamander') return 'Salamander';
+    if (bank) return key === 'detail' ? 'MusyngKite 정밀' : JZ.SOUND_SETS[key].gm.replace('_GM', '');
+    if (kit) return key === 'studio' ? 'Virtuosity Drums' : 'VCSL 드럼';
+    if (key === 'studio' && program === 0) return 'Yamaha C5';
+    if (key === 'studio' && program === 32) return 'Meatbass';
+    return '내장 신디사이저';
+  }
+
   // 원본 트랙의 악기가 도중에 바뀌면 음표에 기록한 프로그램을 우선한다.
   function assignVoices(arr, notes, setKey) {
     const defaults = partPrograms(arr);
@@ -79,22 +105,15 @@
       const channel = track ? (track.isDrum ? 9 : track.channel ?? n.track % 9) : channels[n.part] ?? 0;
       const drum = track?.isDrum ? studioDrums[n.pitch] : n.drum;
       const key = choice.set || arr.setKey || setKey;
-      const set = JZ.SOUND_SETS[key];
       const kit = channel === 9;
       const alias = aliases[program];
-      let bank = null;
-      if (kit) {
-        if (n.drum !== 'pop' && (key === 'gs' || (track && (!drum || key !== 'studio')) ||
-            (program !== 0 && !(key === 'studio' && program === 32)))) bank = 'gs';
-      } else if (key === 'gs' || (!alias && (key === 'studio' || !set.gm))) bank = 'gs';
-      else if (program === 0 && set.piano === 'salamander') bank = 'salamander';
-      else if (!(key === 'studio' && (program === 0 || program === 32)) && set.gm &&
-          !(alias === 'sub' && !track && choice.program == null)) {
-        bank = (set.dense ? 'dense:' : '') + set.gm + '/' + GM_FILES[program];
-      }
+      const styleSub = alias === 'sub' && !track && choice.program == null;
+      let bank = resolveBank(key, program, kit, !!track, styleSub);
+      if (track?.isDrum && !drum) bank = 'gs';
+      if (n.drum === 'pop') bank = null;
       return { ...n, drum, voice: { key, program, channel, role: roles[n.part], bank, alias, kit } };
     });
   }
 
-  Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, defaultVoices, partPrograms, midiParts, assignVoices });
+  Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, defaultVoices, partPrograms, midiParts, bankLabel, assignVoices });
 })(typeof window !== 'undefined' ? window : globalThis);
