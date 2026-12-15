@@ -79,6 +79,7 @@ body[data-view="listen"] .status:not(:empty) { bottom: 20px; }
 .drop strong { font-size: 17px; }
 .drop span { color: var(--muted); font-size: 13px; }
 .drop:hover { border-color: var(--accent); }
+#midi-example { width: 100%; margin-top: 12px; }
 
 .page { max-width: 1200px; margin: 0 auto; padding: 32px 32px calc(var(--dock-height) + 40px + env(safe-area-inset-bottom)); }
 .page-head h2 { font-size: 27px; letter-spacing: -0.04em; }

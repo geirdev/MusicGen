@@ -38,7 +38,7 @@
     $('voice-title').textContent = original ? '원본 MIDI 트랙' : arr.piano ? '양손 악기 설정' : '밴드 악기 구성';
     $('voice-part').textContent = original ? '트랙 · 채널' : '파트';
     $('voice-help').textContent = original
-      ? '‘원본’을 선택하면 곡 중간의 악기 변경도 따라갑니다. 원본의 페달과 피치 벤드는 GeneralUser GS에서 재생됩니다.'
+      ? '‘원본’을 선택하면 곡 중간의 악기 변경도 따라갑니다. 피치 벤드를 들으려면 GeneralUser GS를 선택하세요.'
       : '악기는 MIDI에도 저장됩니다. 가상악기는 재생과 WAV·MP3에 적용됩니다.';
     $('voice-reset').textContent = original ? '원본으로 복원' : '편곡 기본값';
     $('voice-reset').disabled = !Object.keys(settings).length;

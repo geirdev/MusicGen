@@ -1076,6 +1076,25 @@
 
   $('open-library').onclick = () => $('library').showModal();
   $('library-close').onclick = () => $('library').close();
+  $('midi-example').onclick = async () => {
+    $('midi-example').disabled = true;
+    try {
+      const response = await fetch('samples/Blue%20Hour.mid');
+      if (!response.ok) throw new Error();
+      const file = new File([await response.blob()], 'Blue Hour.mid', { type: 'audio/midi' });
+      if (!$('library').open) return;
+      await loadFile(file);
+      if (state.midiFile !== file) return;
+      $('to-sound').click();
+      $('to-voices').click();
+      $('to-voices').focus();
+    } catch {
+      $('library').close();
+      setStatus('MIDI 예제를 불러오지 못했습니다.', true);
+    } finally {
+      $('midi-example').disabled = false;
+    }
+  };
   $('drop').onclick = () => $('file').click();
   const drop = $('drop-overlay');
   $('file').addEventListener('change', (e) => {

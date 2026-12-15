@@ -373,5 +373,13 @@ test(engine + ' MIDI original, per-track voices, arranged parts, project recover
     await page.setViewportSize({ width, height: 820 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
+  await click('to-listen');
+  await click('open-library');
+  await click('midi-example');
+  await page.waitForSelector('#sound-original[aria-pressed=true]');
+  assert.equal(await page.locator('.voice-row').count(), 4);
+  assert.equal(await selected('0-program'), '');
+  assert.match(await page.innerText('#voice-rows'), /테너 색소폰/);
+  assert.deepEqual(await page.evaluate(() => [...new Set(MusicGen.state.midi.notes.filter(n => n.track === 0).map(n => n.program))]), [66, 59]);
   assert.deepEqual(errors, []);
 });
