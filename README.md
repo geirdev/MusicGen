@@ -1,6 +1,6 @@
 # MusicGen
 
-MusicGen runs in the browser with a Korean interface. Import MIDI, transcribe a recording or compose an original tune. Keep the original instrumentation, add a jazz rhythm section or orchestra, or write a two-hand piano arrangement. Edit the music and mix the parts in the browser.
+MusicGen runs in the browser with a Korean interface. Import MIDI, transcribe a recording or compose an original tune. Keep the original instruments, give the same parts to a jazz band, add orchestral players or write a two-hand piano arrangement. Edit the music and mix the parts in the browser.
 
 Save a `.musicgen` project to keep working later. Export MIDI, WAV, MP3 or a two-staff piano score in MusicXML.
 
@@ -12,11 +12,11 @@ Save a `.musicgen` project to keep working later. Export MIDI, WAV, MP3 or a two
 
 This opens `http://localhost:8765` in your browser. Press `Ctrl+C` in the terminal to stop it.
 
-Running the app requires only Python 3 and a modern browser with AudioWorklet support. Use localhost or HTTPS. The default piano trio, GeneralUser GS, Tone.js, MIDI readers and abcjs are bundled in `vendor/`. You can play MIDI and export a stereo WAV without an internet connection. Optional online instrument sets, web fonts, audio transcription and the MP3 encoder use the network.
+Running the app requires only Python 3 and a modern browser with AudioWorklet support. Use localhost or HTTPS. The sampled piano trio, GeneralUser GS, Tone.js, MIDI readers and abcjs are bundled in `vendor/`. You can play MIDI and export a stereo WAV without an internet connection. Optional online instrument sets, web fonts, audio transcription and the MP3 encoder use the network.
 
 ## Workspaces
 
-Start in **감상** and press play for a swing arrangement of *Fly Me to the Moon*. Under **올드 팝 & 재즈 스탠더드** you can also choose *Autumn Leaves*, *Moon River* or *Can't Help Falling in Love*. Each demo is an instrumental adaptation with an editable melody and chord chart. **원곡 듣기** plays its basic piano sketch.
+Start in **감상** and press play for a swing arrangement of *Fly Me to the Moon* with tenor sax, grand piano, double bass and drums. Under **올드 팝 & 재즈 스탠더드** you can also choose *Autumn Leaves*, *Moon River* or *Can't Help Falling in Love*. Each demo is an instrumental adaptation with an editable melody and chord chart. **원곡 듣기** plays its basic piano sketch.
 
 Choose **작곡** in the top bar to write a new song. To import a file, choose **곡 열기** or drop a MIDI file, recording or `.musicgen` project anywhere on the page. The `samples/` directory contains MIDI files for testing imports.
 
@@ -42,29 +42,35 @@ MIDI files start in **원본 MIDI**. The player follows the original channels, n
 
 1. In **악기 설정**, choose an instrument in the **악기** column. Choosing **원본** follows all program changes in that track. A numbered instrument replaces them for the whole track.
 2. Choose the sound library independently in **가상악기**. For example, set the Chords track to grand piano and choose Yamaha C5, leaving the horn on GeneralUser GS. The **가상악기** tab sets a default for all rows marked **기본** in the selected version.
-3. Choose **편곡** to hear the arrangement. Imported parts automatically inherit each source instrument, including instrument changes and any per-track library choices. Use **원곡** in a row to follow the source again, or **설정 초기화** to reset the current arrangement's assignments and default library.
+3. Choose **편곡** to hear the arrangement. In **원곡 악기** and **오케스트라**, imported parts follow the source instruments and their changes. In **재즈 밴드**, those tracks get jazz instruments. Choose the first item in an instrument menu to return to that preset. **설정 초기화** resets the active instrument choices and shared library settings.
 4. In **원본 MIDI**, choose **원본으로 복원** to clear the per-track overrides. Switching songs clears assignments. Saving a project keeps both versions and the selected sound libraries.
 
 ## Choosing instrumentation
 
 Pick **연주 스타일** for the rhythm and phrasing, then choose the players in **악기 구성**. You can change either setting first. Both the buttons in **편곡** and the selector in **사운드 → 편곡 → 악기 설정** control the same instrumentation. Changing players keeps your style, tempo, swing, harmony, form and variation number. The player switches to the arrangement for listening and export.
 
-Try **Blue Hour** with **R&B**. Start with **원곡 악기**, switch to **오케스트라** and listen for the same syncopated bass line on the cello. Switch to **피아노 솔로** for the 16th-note pushes in the left hand. The style stays selected throughout.
+Try **Blue Hour** with **R&B**. Switch from **원곡 악기** to **재즈 밴드**. The same four tracks play the same notes at the same times. The trumpet takes the lead throughout and a grand piano plays the chord rhythm. Switch back to hear the electric piano and the original change from tenor sax to muted trumpet. The arrangement screen lists the active instruments.
+
+In **오케스트라**, listen for the syncopated bass line on the cello. Switch to **피아노 솔로** for the 16th-note pushes in the left hand. The style stays selected throughout.
 
 | Instrumentation | What the arranger plays |
 | --- | --- |
 | 원곡 악기 | The default for imported MIDI. Keeps the source tracks, channels, instrument changes and drum kits. Existing players take the selected rhythm. A single melody stays solo. |
-| 재즈 밴드 | Fills missing chord, bass and drum parts on available channels. A MIDI file with a complete rhythm section such as Blue Hour can sound identical to 원곡 악기. Demos and compositions start with piano, upright bass and drums. |
+| 재즈 밴드 | Retains existing parts, names and channels. Assigns the lead to tenor sax or trumpet, chords to grand piano, bass to double bass and percussion to the jazz kit. Adds missing rhythm players on free channels. |
 | 오케스트라 | Adds strings, cello, flute, horn and harp to the source parts. Strings follow the chord rhythm, cello follows the bass and harp marks accents. A violin takes the lead on demos, compositions and transcriptions. |
 | 피아노 솔로 | Writes a right-hand melody and left-hand accompaniment for a piano score. Each hand has its own instrument settings. |
 
-[Instrumentation picker](docs/arrangement.jpg) · [Blue Hour with nine parts](docs/orchestra.jpg)
+[Instrumentation picker](docs/arrangement.jpg) · [Blue Hour jazz assignments](docs/jazz-band.jpg) · [Blue Hour with nine parts](docs/orchestra.jpg)
 
 **기본 연주** starts with one theme at the source tempo and retains the existing MIDI accompaniment rhythm. Pick one of the nine styles to rewrite the rhythm throughout the intro, theme, solo, reprise and ending. **원본 MIDI** always plays the imported performance. Click the selected style again to return to the arrangement with your adjustments intact.
 
-Source track overrides follow their tracks across the three ensemble choices. Added parts use available MIDI channels, with channel 10 reserved for drums. When channels run out, the source tracks take priority. A default library explicitly chosen for a MIDI arrangement also follows it to solo piano.
+The jazz band assigns instruments by part before applying the selected rhythm. A saxophone lead goes to trumpet. A keyboard track carrying both melody and chords can use jazz guitar. Supporting lines can use saxes, trombone, clarinet, organ, electric piano, vibraphone or a brass section. The original patch and bank changes stay available when you switch back.
 
-Arranged MIDI carries bank and program changes, volume, pan, expression, sustain, reverb and chorus messages. Tracks sharing a channel have individual instrument rows and a common channel strip in the mixer. Use **원본 MIDI** for the original tempo map, pitch bends and exact performance timing.
+**사운드 → 악기 설정** shows the original instrument alongside the jazz choice. A manual jazz instrument is saved separately for each track. The same track shares its virtual instrument library across ensemble choices. Both settings survive a project save and reload.
+
+Added parts use available MIDI channels, with channel 10 reserved for drums. When channels run out, the source tracks take priority. A default library explicitly chosen for a MIDI arrangement also follows it to solo piano.
+
+Arranged MIDI carries the active programs and banks, volume, pan, expression, sustain, reverb and chorus messages. Tracks sharing a channel have individual instrument rows and a common channel strip in the mixer. Use **원본 MIDI** for the original tempo map, pitch bends and exact performance timing.
 
 ## Reading the score
 
@@ -161,7 +167,7 @@ Analysis starts in 4/4. Open **곡 편집 → 원곡 정보 → 오디오 박자
 
 ## Instrument sets
 
-Choose **사운드 → 가상악기 → 스튜디오 · C5 그랜드** to hear the recorded trio. The piano switches between six stereo recordings per sampled key according to touch and plays the resonance of the strings on release. Repeated double bass plucks alternate between two takes. Each drum hit cycles through three takes at the selected intensity. Playback and audio export use the same selection order.
+Choose **사운드 → 가상악기 → 스튜디오 · C5 그랜드** to hear the recorded rhythm section. The default jazz quartet uses the bundled GeneralUser GS tenor sax on top. To hear a piano trio, choose grand piano for the melody as well. The piano switches between six stereo recordings per sampled key according to touch and plays the resonance of the strings on release. Repeated double bass plucks alternate between two takes. Each drum hit cycles through three takes at the selected intensity. Playback and audio export use the same selection order.
 
 | Set | What it uses |
 | --- | --- |
@@ -257,7 +263,7 @@ node tests/browser.cjs
 MUSICGEN_BROWSER=webkit node tests/browser.cjs
 ```
 
-Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, composition and its saved settings, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. They also verify local trio playback, reuse of decoded samples, shared style and MIDI part retention across instrumentations, per-channel mixing and stereo WAV output across rendering intervals. Online instruments, audio transcription and MP3 encoding require separate online checks.
+Set `MUSICGEN_URL` for a different local address. The browser tests block external requests and check tab navigation, playback, sheet music, composition and its saved settings, the sample files, chord edits, immediate MIDI export, project reopening, MusicXML and narrow screens. They also verify offline jazz playback, reuse of decoded samples, independent jazz instrument assignments, matching MIDI performances across instrumentations, per-channel mixing and stereo WAV output across rendering intervals. Online instruments, audio transcription and MP3 encoding require separate online checks.
 
 ## Files
 
@@ -281,7 +287,7 @@ js/gm-worklet.js   SoundFont synthesizer in the audio thread
 js/harmony.js      Chord colors, substitutions and scales
 js/rhythm.js       Comping, bass lines and drum patterns
 js/arrange.js      Form, melodic variation, soloing and performance timing
-js/ensemble.js     Source players, rhythm assignment and orchestral lines
+js/ensemble.js     Source parts, jazz instruments, rhythm assignment and orchestral lines
 js/piano.js        Solo piano arrangement engine and hand patterns
 js/compose.js      Original song composer
 js/editor.js       Chord overrides, edit controls and undo history
