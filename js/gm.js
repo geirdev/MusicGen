@@ -33,7 +33,7 @@
       if (c.cc !== 64) continue;
       if (!pedals.has(c.channel)) pedals.set(c.channel, []);
       const changes = pedals.get(c.channel);
-      if ((c.value >= 64) !== !!(changes.length % 2)) changes.push(c.time);
+      if ((c.value >= 64) !== !!(changes.length % 2)) changes.push(c.original ? c.time : c.beat ?? c.time);
     }
     if (!pedals.size) return;
     const next = new Map();
@@ -58,7 +58,7 @@
     const buses = new Map();
     function get(channel) {
       if (!buses.has(channel)) {
-        const pan = new Tone.Panner({ pan: 0, channelCount: 2 }).connect(output);
+        const pan = new Tone.Panner({ pan: 0, channelCount: 2 }).connect(output(channel));
         const expression = new Tone.Gain(1).connect(pan);
         const input = new Tone.Gain(1).connect(expression);
         buses.set(channel, { input, pan, expression });

@@ -97,31 +97,41 @@
     ].map(e => ({ ...e, deltaTime: 0 }));
     const lines = arr.tracks.map(() => []);
     const current = new Map();
+    const channelLines = new Map();
     // 프로그램은 채널 상태다. 채널을 공유하는 트랙도 파일에서 읽힐 순서로 비교한다.
     const attacks = arr.notes.map(n => ({ n, tick: Math.round(n.start * ppq) }))
       .sort((a, b) => a.tick - b.tick || a.n.track - b.n.track);
     for (const { n, tick } of attacks) {
       const { channel } = arr.tracks[n.track];
-      if (muted[JZ.channelMix(channel)]) continue;
+      if (muted[JZ.mixKey(arr.tracks[n.track])]) continue;
       const events = lines[n.track];
       const patch = JZ.trackPatch(arr, n), prev = current.get(channel);
+      // 첫 악기를 0틱에 선언한다. 첫 음이 늦어도 앞선 채널 설정이 빈 피아노 트랙으로 분리되지 않는다.
+      const at = prev ? tick : 0;
+      const order = prev ? 1 : -1;
+      if (!prev) channelLines.set(channel, events);
       if ((prev?.bank ?? 0) !== patch.bank) {
-        events.push({ tick, type: 'controller', channel, controllerType: 0, value: patch.bank >> 7 },
-          { tick, type: 'controller', channel, controllerType: 32, value: patch.bank & 127 });
+        events.push({ tick: at, order, type: 'controller', channel, controllerType: 0, value: patch.bank >> 7 },
+          { tick: at, order, type: 'controller', channel, controllerType: 32, value: patch.bank & 127 });
       }
-      if (prev?.program !== patch.program || prev.bank !== patch.bank) {
-        events.push({ tick, type: 'programChange', channel, programNumber: patch.program });
+      if (!prev || prev.program !== patch.program || prev.bank !== patch.bank) {
+        events.push({ tick: at, order, type: 'programChange', channel, programNumber: patch.program });
         current.set(channel, patch);
       }
       events.push({ tick, type: 'noteOn', channel, noteNumber: n.pitch, velocity: Math.max(1, Math.round(n.vel * 127)) },
         { tick: tick + Math.max(1, Math.round(n.dur * ppq)), type: 'noteOff', channel, noteNumber: n.pitch, velocity: 0 });
+    }
+    for (const { channel, beat, cc, value } of arr.controls || []) {
+      channelLines.get(channel)?.push({ tick: Math.round(beat * ppq), order: 0, type: 'controller', channel, controllerType: cc, value });
     }
     const tracks = [conductor];
     lines.forEach((events, i) => {
       if (!events.length) return;
       let last = 0;
       const track = [{ type: 'trackName', text: midiText(arr.tracks[i].name || 'Track ' + (i + 1)), deltaTime: 0 }];
-      for (const { tick, ...event } of events.sort((a, b) => a.tick - b.tick)) {
+      // 일반 컨트롤러는 같은 틱의 타건보다 먼저 적용한다. 뱅크와 프로그램 변경은 타건 순서를 지킨다.
+      events.sort((a, b) => a.tick - b.tick || (a.order ?? 1) - (b.order ?? 1));
+      for (const { tick, order, ...event } of events) {
         track.push({ ...event, deltaTime: tick - last });
         last = tick;
       }

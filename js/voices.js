@@ -67,7 +67,10 @@
     return { program, bank: choice?.program == null ? n.bank || 0 : 0 };
   }
 
-  const channelMix = channel => 'ch' + channel;
+  // 원곡에서 같은 채널을 공유하는 트랙의 컨트롤러는 한 묶음이다.
+  // 새로 쓴 파트는 편성에 따라 채널이 달라져도 믹서 설정을 유지한다.
+  const mixKey = t => t.source != null ? 'ch' + t.channel : t.id;
+  const extraParts = ['line0', 'line1', 'violin', 'strings', 'cello', 'flute', 'horn', 'harp', 'comp', 'bass', 'drums'];
 
   function partPrograms(arr) {
     const s = arr.sound || { lead: 'piano', comp: 'piano', bass: 'upright' };
@@ -119,12 +122,13 @@
       let bank = resolveBank(key, program, kit, !!track, styleSub);
       if (track?.isDrum && !drum) bank = 'gs';
       if (n.drum === 'pop') bank = null;
-      const mix = arr.ensemble ? channelMix(channel) : n.part;
+      const mix = arr.ensemble ? mixKey(track) : n.part;
       const midiBank = arr.ensemble ? patch.bank : undefined;
-      return { ...n, mix, drum, voice: { key, program, channel, midiBank, role: roles[n.part], bank, alias, kit } };
+      const controlled = track && (n.part === 'original' || track.source != null);
+      return { ...n, mix, drum, voice: { key, program, channel, midiBank, controlled, role: roles[n.part], bank, alias, kit } };
     });
   }
 
   Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, defaultVoices, partPrograms,
-    bankLabel, assignVoices, syncEnsemble, trackPatch, channelMix });
+    bankLabel, assignVoices, syncEnsemble, trackPatch, mixKey, extraParts });
 })(typeof window !== 'undefined' ? window : globalThis);

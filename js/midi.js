@@ -143,5 +143,20 @@
     return Uint8Array.from(MidiFile.writeMidi(file, { running: false }));
   }
 
-  Object.assign(JZ, { importMidi, midiPerformance, exportSourceMidi });
+  // 구간을 복제하거나 도중부터 연주할 때 그 직전까지 적용된 설정으로 시작한다.
+  function controlWindow(controls, from, to, at) {
+    const defaults = { 7: 100, 10: 64, 11: 127, 64: 0, 91: 40, 93: 0 };
+    const initial = new Map(), events = [];
+    for (const { channel, cc, value, beat } of controls) {
+      const key = channel * 128 + cc;
+      if (beat <= from) initial.set(key, { channel, cc, value, beat: at });
+      else {
+        if (!initial.has(key)) initial.set(key, { channel, cc, value: defaults[cc], beat: at });
+        if (beat < to) events.push({ channel, cc, value, beat: at + beat - from });
+      }
+    }
+    return [...initial.values(), ...events];
+  }
+
+  Object.assign(JZ, { importMidi, midiPerformance, exportSourceMidi, controlWindow });
 })(typeof window !== 'undefined' ? window : globalThis);

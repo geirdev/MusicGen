@@ -483,6 +483,10 @@
       ? JZ.ARR.ensemble(song, o, { melody, rhythm, playSections, outOffset, timeline, chordAt, sound: S.sound })
       : { notes: [...melody, ...rhythm] };
     const notes = applyFeel(parts.notes, ratio, rng, S.feel, o).sort((a, b) => a.start - b.start);
+    const controls = parts.controls?.map(c => {
+      const beat = swingTime(c.beat, ratio, S.feel);
+      return { ...c, beat, time: beat * 60 / bpm };
+    });
     // 지속음과 연주 타이밍 보정까지 반영한 하나의 끝점을 화면·재생·저장이 공유한다.
     for (const n of notes) total = Math.max(total, n.start + n.dur);
     lastChord.dur = total - lastChord.start;
@@ -494,6 +498,7 @@
       sound: S.sound,
       fx: o.mode === 'band' ? S.fx || null : null,
       ...(parts.tracks && { tracks: parts.tracks, ensemble: o.mode }),
+      ...(controls?.length && { controls }),
       bpm,
       meter,
       total,

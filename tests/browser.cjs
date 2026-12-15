@@ -428,8 +428,8 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
   await page.selectOption('#voice-flute-program', '68');
   await click('to-mix');
   assert.equal(await page.locator('.mix-row').count(), 9);
-  await page.fill('#mix-ch5-pan', '-80');
-  await page.click('.mix-row:has(#mix-ch5-pan) button');
+  await page.fill('#mix-flute-pan', '-80');
+  await page.click('.mix-row:has(#mix-flute-pan) button');
   const solo = await current();
   assert.deepEqual(solo.tracks.map(t => [t.name, t.channel, t.program]), [['플루트', 5, 68]]);
   const wav = await save('wav');
@@ -450,7 +450,7 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
   await page.locator('#file').setInputFiles({ name: 'saved.musicgen', mimeType: 'application/octet-stream', buffer: project });
   await page.waitForSelector('#voice-flute-program');
   assert.equal(await page.inputValue('#voice-flute-program'), '68');
-  assert.equal(await page.inputValue('#mix-ch5-pan'), '-80');
+  assert.equal(await page.inputValue('#mix-flute-pan'), '-80');
   assert.deepEqual((await current()).notes, solo.notes);
   await click('to-mix');
   await click('mix-reset');

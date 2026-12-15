@@ -390,6 +390,10 @@
     const bars = Math.max(1, Math.ceil((end - 0.05) / meter));
     if (!Number.isFinite(bars) || bars > 4096) throw new Error('곡이 너무 깁니다. 4,096마디 이하로 나눠 주세요.');
     const { melody, accomp, used, ranking } = splitMelody(notes, input.tracks || [], meter, bars, opts.melodyTrack);
+    // 연주 구간과 함께 이동할 채널 설정만 추린다. 뱅크는 각 음에 이미 기록되어 있다.
+    const controls = (input.controls || []).filter(c => [7, 10, 11, 64, 91, 93].includes(c.cc));
+    const midiControls = normalizeBars(controls.map(c => ({ ...c, start: c.beat, dur: 0 })), input.timeSigs, meter)
+      .map(({ start, cc, channel, value }) => ({ beat: Math.max(0, start - shift), channel, cc, value }));
     const chart = input.demoId && JZ.demoChart?.(input.demoId, bars, meter);
     const key = chart?.key || detectKey(notes);
     const chords = chart?.chords || analyzeChords([...melody, ...accomp], melody, accomp, key, meter, bars);
@@ -403,7 +407,7 @@
       melody: melody.sort((a, b) => a.start - b.start),
       accomp,
       original: notes,
-      ...(midi ? { midiTracks: input.tracks, backing: all.filter(n => !pitched(n)) } : {}),
+      ...(midi ? { midiTracks: input.tracks, midiControls, backing: all.filter(n => !pitched(n)) } : {}),
       chords,
       melodyTracks: used,
       trackRanking: ranking.map((r) => ({ ...input.tracks?.[r.id], id: r.id, score: r.score, count: r.count })),
@@ -429,6 +433,7 @@
       accomp: song.accomp.map(sc),
       original: song.original.map(sc),
       ...(song.backing && { backing: song.backing.map(sc) }),
+      ...(song.midiControls && { midiControls: song.midiControls.map(c => ({ ...c, beat: c.beat * factor })) }),
       chords,
       timeScale: factor,
     };

@@ -52,7 +52,7 @@
     const patches = voices.map(events => events.length ? makeChordAt(events.sort((a, b) => a.start - b.start)) : null);
     function play(n, track, s) {
       const t = tracks[track];
-      const preset = patches[track]?.(sourceBeat(s, n.start));
+      const preset = n.program == null && patches[track]?.(sourceBeat(s, n.start));
       notes.push({ ...n, track, program: n.program ?? preset?.program ?? t.program, bank: n.bank ?? preset?.bank });
     }
     for (const n of melody) {
@@ -111,7 +111,17 @@
     const counts = new Map();
     for (const n of notes) counts.set(n.track, (counts.get(n.track) || 0) + 1);
     tracks.forEach((t, i) => { t.count = counts.get(i) || 0; });
-    return { notes, tracks };
+    const controls = [];
+    if (song.midiControls?.length) {
+      const active = new Set(tracks.filter(t => t.source != null && t.count).map(t => t.channel));
+      for (const s of playSections) {
+        const from = offset(s), to = s.kind === 'intro' ? 0 : from + s.bars * song.meter;
+        for (const c of JZ.controlWindow(song.midiControls, from, to, s.start)) {
+          if (active.has(c.channel)) controls.push(c);
+        }
+      }
+    }
+    return { notes, tracks, controls };
   }
 
   // 현은 가까운 전위로 이어 주고, 저음은 근음과 5도, 관악기는 악구의 끝에 응답한다.

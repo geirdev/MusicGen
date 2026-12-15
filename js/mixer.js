@@ -13,7 +13,7 @@
       if (arr?.ensemble) {
         for (const t of arr.tracks) {
           if (!t.count) continue;
-          const key = JZ.channelMix(t.channel);
+          const key = JZ.mixKey(t);
           const text = t.name || '트랙 ' + (t.source + 1);
           labels[key] = labels[key] ? labels[key] + ' · ' + text : (t.channel + 1) + '. ' + text;
         }

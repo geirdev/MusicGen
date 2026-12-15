@@ -19,8 +19,15 @@
 
   function recomposeRange(song, first, last, mood, seed) {
     const from = first * song.meter, to = last * song.meter;
-    const melody = clip(song.melody, 0, from)
-      .concat(JZ.writePhrase(song, first, last, mood, seed), clip(song.melody, to, Infinity));
+    const phrase = JZ.writePhrase(song, first, last, mood, seed);
+    if (song.midiTracks) {
+      const voiceAt = JZ.ARR.makeChordAt(song.melody.filter(n => n.program != null));
+      for (const n of phrase) {
+        const source = voiceAt(n.start);
+        if (source) Object.assign(n, { track: source.track, program: source.program, bank: source.bank });
+      }
+    }
+    const melody = clip(song.melody, 0, from).concat(phrase, clip(song.melody, to, Infinity));
     return update(song, { melody });
   }
 
@@ -55,7 +62,7 @@
   // 섹션의 음표, 코드, 사용자가 고정한 코드 번호가 함께 이동한다.
   function assemble(song, pieces) {
     const { meter } = song;
-    const structure = [], melody = [], accomp = [], backing = [], chords = [], overrides = {};
+    const structure = [], melody = [], accomp = [], backing = [], midiControls = [], chords = [], overrides = {};
     let bars = 0;
     for (const { source, section } of pieces) {
       const at = bars * meter, from = section.start, to = from + section.bars * meter;
@@ -64,6 +71,9 @@
         for (const item of clip(source[key], from, to, at)) target.push(item);
       }
       if (source.backing) for (const item of clip(source.backing, from, to, at)) backing.push(item);
+      if (source.midiControls) {
+        for (const c of JZ.controlWindow(source.midiControls, from, to, at)) midiControls.push(c);
+      }
       for (let i = 0; i < section.bars; i++) {
         const group = source.overrides?.[from / meter + i];
         if (group) overrides[bars + i] = group;
@@ -74,6 +84,7 @@
     if (bars > 4096) throw new Error('4,096마디까지 편집할 수 있습니다.');
     const result = update(song, { structure, melody, accomp, chords, overrides, bars });
     if (song.backing) result.backing = backing;
+    if (song.midiControls) result.midiControls = midiControls;
     if (song.composed) result.composed = { ...song.composed, sections: structure, form: structure.map(s => s.name).join('') };
     return result;
   }

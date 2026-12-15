@@ -196,10 +196,10 @@
     function setBus(bus, ramp) {
       // GS의 물리 채널을 현재 편성의 믹서에 연결한다. 피아노와 기본 밴드는 역할별로 묶는다.
       const ch = bus.part;
-      const part = typeof ch !== 'number' ? ch : g.ensemble ? JZ.channelMix(ch)
+      const part = typeof ch !== 'number' ? ch : g.routes ? g.routes[ch]
         : ({ 0: 'melody', 1: 'comp', 2: 'bass', 9: 'drums' })[ch];
       const v = player.mix[part] || { db: 0, pan: 0, reverb: 100 };
-      const level = g.ensemble && typeof ch === 'number' ? 6 : bus.db;
+      const level = g.routes && typeof ch === 'number' ? 6 : bus.db;
       const set = (param, value) => {
         if (ramp) param.rampTo(value, 0.03);
         else param.value = value;
@@ -209,8 +209,11 @@
       set(bus.wet.gain, bus.send * v.reverb / 100);
     }
     g.updateMix = () => buses.forEach(b => setBus(b, true));
+    const originalChannels = JZ.gm.sampleChannels(() => g.glue);
+    const arrangedChannels = JZ.gm.sampleChannels(ch => g.bus(0, 0.14, 'ch' + ch));
     g.route = arr => {
-      g.ensemble = arr.ensemble;
+      g.routes = arr.ensemble && Object.fromEntries(arr.tracks.map(t => [t.channel, JZ.mixKey(t)]));
+      g.channels = arr.ensemble ? arrangedChannels : originalChannels;
       buses.forEach(b => setBus(b, false));
     };
     g.bus = (db, send, part) => {
@@ -232,10 +235,9 @@
     g.crackle = new Tone.Noise('pink');
     g.crackle.connect(new Tone.Filter({ type: 'bandpass', frequency: 3500, Q: 0.5 }).connect(g.bus(-44, 0, 'drums')));
 
-    g.channels = JZ.gm.sampleChannels(g.glue);
-    // 원곡에서 같은 악기를 쓰는 트랙도 채널별 음량과 패닝을 독립적으로 처리한다.
+    // 가상악기를 교체해도 MIDI의 채널별 음량과 패닝을 독립적으로 처리한다.
     g.inst = (n, role, src) => {
-      const channel = role === 'original' && n.track != null ? n.voice.channel : null;
+      const channel = n.voice.controlled ? n.voice.channel : null;
       const key = role + ':' + src + (channel == null ? '' : ':' + channel) + (n.mix !== n.part ? ':' + n.mix : '');
       if (g.insts[key]) return g.insts[key];
       const [db, send] = levelFor(role === 'original' ? 'lead' : role, src);
@@ -569,7 +571,7 @@
       if (arr.controls) {
         const gs = notes.some(n => n.voice.bank === 'gs');
         for (const n of notes) {
-          if (n.voice.bank !== 'gs') this.g.channels.get(n.voice.channel);
+          if (n.voice.controlled && n.voice.bank !== 'gs') this.g.channels.get(n.voice.channel);
         }
         for (const c of arr.controls) {
           const at = Math.max(0, c.time - fromBeat * this.spb);

@@ -21,8 +21,7 @@
     check(has(JZ.SOUND_SETS, voices.sourceSet));
     if (voices.ensembleSet != null) check(has(JZ.SOUND_SETS, voices.ensembleSet));
     voices.ensemble ??= {};
-    const ensemble = new Set(['line0', 'line1', 'violin', 'strings', 'cello', 'flute', 'horn', 'harp',
-      'comp', 'bass', 'drums', ...tracks.map((_, i) => 'track' + i)]);
+    const ensemble = new Set([...JZ.extraParts, ...tracks.map((_, i) => 'track' + i)]);
     for (const [scope, keys] of [['piano', new Set(['melody', 'comp'])], ['band', new Set(Object.keys(JZ.defaultMix()))],
       ['source', null], ['ensemble', ensemble]]) {
       const settings = voices[scope];
@@ -57,6 +56,13 @@
     if (song.backing != null) {
       check(Array.isArray(song.backing));
       if (song.backing.length) validateNotes(song.backing, length);
+    }
+    if (song.midiControls != null) {
+      check(Array.isArray(song.midiControls));
+      for (const c of song.midiControls) {
+        check(between(c.beat, 0, 1e8) && integer(c.channel, 0, 15)
+          && [7, 10, 11, 64, 91, 93].includes(c.cc) && integer(c.value, 0, 127));
+      }
     }
     check(Array.isArray(song.melodyTracks) && song.melodyTracks.every(id => integer(id, 0, 65535)));
     check(Array.isArray(song.trackRanking) && song.trackRanking.every(t => integer(t.id, 0, 65535)));
@@ -111,7 +117,7 @@
     });
     const defaults = JZ.defaultMix();
     for (const key of Object.keys({ ...defaults, ...mix })) {
-      check(has(defaults, key) || /^ch([0-9]|1[0-5])$/.test(key));
+      check(has(defaults, key) || JZ.extraParts.includes(key) || /^ch([0-9]|1[0-5])$/.test(key));
       const m = mix[key];
       check(between(m.db, -36, 12) && between(m.pan, -100, 100) && between(m.reverb, 0, 200)
         && typeof m.solo === 'boolean' && typeof m.on === 'boolean');

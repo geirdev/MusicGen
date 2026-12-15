@@ -82,7 +82,7 @@ test('arranged MIDI and playback agree on names, channels, banks, kit, changes a
     JZ.syncEnsemble(a, voices);
     const events = player._events(a).filter(n => !muted[n.mix]);
     const file = JZ.importMidi(JZ.exportMidi(a, muted), 'Arrangement');
-    const tracks = a.tracks.filter(t => !muted[JZ.channelMix(t.channel)]);
+    const tracks = a.tracks.filter(t => !muted[JZ.mixKey(t)]);
     assert.deepEqual(file.tracks.map(t => t.channel), tracks.map(t => t.channel));
     assert.deepEqual(file.tracks.slice(3).map(t => t.name), tracks.slice(3).map(t => t.name));
     for (const [i, t] of tracks.entries()) {
@@ -122,4 +122,22 @@ test('a new sound library can be selected for the arrangement without replacing 
   assert.deepEqual(JZ.exportMidi(a), bytes);
   assert.deepEqual(programs(a, 0), [66, 59]);
   assert.equal(voices.sourceSet, 'gs');
+});
+
+test('MIDI channel controls follow the section, tempo, kit and newly composed lead', () => {
+  const input = JZ.importMidi(blue, 'Blue Hour');
+  input.controls.push({ channel: 1, cc: 64, value: 127, beat: 1 }, { channel: 1, cc: 64, value: 0, beat: 3 });
+  const song = JZ.analyze(input);
+  const next = JZ.recomposeRange(song, 0, song.bars, 'dreamy', 133);
+  const a = JZ.arrange(JZ.rescale(JZ.orderSections(next, [0, 0]), 2),
+    { form: 'head', tempo: 120, swing: 0, humanize: 0 });
+  assert.deepEqual(programs(a, 0), [66, 59]);
+  const out = JZ.importMidi(JZ.exportMidi(a), 'Reopened');
+  assert.deepEqual(out.controls.filter(c => c.cc === 64).map(c => [c.beat, c.value]), [[0, 0], [2, 127], [6, 0],
+    [64, 0], [66, 127], [70, 0]]);
+  assert.deepEqual(out.controls.filter(c => c.beat === 0 && c.cc === 7).map(c => c.value), [106, 93, 110, 78]);
+  assert.ok(a.controls.every(c => c.time === c.beat / 2));
+  const notes = [{ voice: { channel: 1 }, start: 3, pitch: 71, dur: 1 }];
+  JZ.gm.sustainSamples(notes, a.controls, a.total);
+  assert.equal(notes[0].dur, 3);
 });
