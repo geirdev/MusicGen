@@ -1,4 +1,4 @@
-// GM 연주는 원본의 16개 채널을 보존한다. 편곡은 믹서의 네 파트로 따로 내보낸다.
+// 원곡은 스테레오로, 편곡은 MIDI 채널마다 별도의 믹서 입력으로 보낸다.
 const { SpessaSynthProcessor, SoundBankLoader } = globalThis.MusicGenSynth;
 
 class GMProcessor extends AudioWorkletProcessor {
@@ -11,11 +11,13 @@ class GMProcessor extends AudioWorkletProcessor {
     this.queue = processorOptions.events || [];
     this.next = 0;
     this.programs = new Int16Array(16).fill(-1);
+    this.banks = new Uint16Array(16);
     this.port.onmessage = ({ data }) => {
       if (data === 'stop') {
         this.queue = [];
         this.next = 0;
         this.programs.fill(-1);
+        this.banks.fill(0);
         synth.stopAll(true);
         synth.reset();
         this.active = false;
@@ -48,6 +50,12 @@ class GMProcessor extends AudioWorkletProcessor {
       } else if (e.bend != null) {
         synth.pitchWheel(ch, e.bend);
       } else if (e.velocity) {
+        if (e.midiBank != null && this.banks[ch] !== e.midiBank) {
+          synth.controllerChange(ch, 0, e.midiBank >> 7);
+          synth.controllerChange(ch, 32, e.midiBank & 127);
+          this.banks[ch] = e.midiBank;
+          this.programs[ch] = -1;
+        }
         if (this.programs[ch] !== e.program) {
           synth.programChange(ch, e.program);
           this.programs[ch] = e.program;
@@ -61,10 +69,7 @@ class GMProcessor extends AudioWorkletProcessor {
     if (this.original) {
       synth.process(outputs[0][0], outputs[0][1]);
     } else {
-      this.channels[0] = outputs[1];
-      this.channels[1] = outputs[2];
-      this.channels[2] = outputs[3];
-      this.channels[9] = outputs[4];
+      for (let i = 0; i < 16; i++) this.channels[i] = outputs[i + 1];
       synth.process(this.scratch[0], this.scratch[1], 0, 128, this.channels);
     }
     return true;

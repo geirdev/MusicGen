@@ -50,7 +50,24 @@
   const studioDrums = { 35: 'kick', 36: 'kick', 37: 'rim', 38: 'snare', 40: 'snare', 42: 'hat',
     44: 'hat', 46: 'ohat', 49: 'crash', 51: 'ride', 57: 'crash', 59: 'ride' };
   const channels = { melody: 0, comp: 1, bass: 2, drums: 9 };
-  const defaultVoices = () => ({ band: {}, piano: {}, source: {}, sourceSet: 'gs' });
+  const defaultVoices = () => ({ band: {}, piano: {}, source: {}, ensemble: {}, sourceSet: 'gs' });
+
+  // 매번 원곡 설정을 참조한다. 편곡에서 직접 선택한 항목만 원곡 설정보다 우선한다.
+  function syncEnsemble(arr, voices) {
+    const midi = arr.tracks.some(t => t.source != null);
+    if (midi) arr.setKey = voices.ensembleSet || voices.sourceSet;
+    arr.voices = arr.tracks.map(t => ({
+      ...(t.source != null && voices.source[t.source]), ...voices.ensemble[t.id],
+    }));
+  }
+
+  function trackPatch(arr, n) {
+    const choice = arr.voices?.[n.track];
+    const program = choice?.program ?? n.program ?? arr.tracks[n.track].program ?? 0;
+    return { program, bank: choice?.program == null ? n.bank || 0 : 0 };
+  }
+
+  const channelMix = channel => 'ch' + channel;
 
   function partPrograms(arr) {
     const s = arr.sound || { lead: 'piano', comp: 'piano', bass: 'upright' };
@@ -101,7 +118,8 @@
     return notes.map(n => {
       const track = arr.tracks?.[n.track];
       const choice = arr.voices?.[track ? n.track : n.part] || {};
-      const program = choice.program ?? (track ? n.program ?? track.program : defaults[n.part]) ?? 0;
+      const patch = track && trackPatch(arr, n);
+      const program = patch?.program ?? choice.program ?? defaults[n.part] ?? 0;
       const channel = track ? (track.isDrum ? 9 : track.channel ?? n.track % 9) : channels[n.part] ?? 0;
       const drum = track?.isDrum ? studioDrums[n.pitch] : n.drum;
       const key = choice.set || arr.setKey || setKey;
@@ -111,9 +129,12 @@
       let bank = resolveBank(key, program, kit, !!track, styleSub);
       if (track?.isDrum && !drum) bank = 'gs';
       if (n.drum === 'pop') bank = null;
-      return { ...n, drum, voice: { key, program, channel, role: roles[n.part], bank, alias, kit } };
+      const mix = arr.ensemble ? channelMix(channel) : n.part;
+      const midiBank = arr.ensemble ? patch.bank : undefined;
+      return { ...n, mix, drum, voice: { key, program, channel, midiBank, role: roles[n.part], bank, alias, kit } };
     });
   }
 
-  Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, defaultVoices, partPrograms, midiParts, bankLabel, assignVoices });
+  Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, defaultVoices, partPrograms, midiParts,
+    bankLabel, assignVoices, syncEnsemble, trackPatch, channelMix });
 })(typeof window !== 'undefined' ? window : globalThis);

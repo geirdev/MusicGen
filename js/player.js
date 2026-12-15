@@ -85,7 +85,7 @@
   };
 
   function levelFor(role, src) {
-    if (src === 'studio/c5') return { lead: [1.5, 0.23], comp: [-1.5, 0.16], lh: [0, 0.21] }[role];
+    if (src === 'studio/c5') return { lead: [1.5, 0.23], comp: [-1.5, 0.16], lh: [0, 0.21] }[role] || [0, 0.14];
     if (src === 'studio/bass') return [-2, 0.07];
     if (src === 'studio/kit') return [-3, 0.08];
     if (src === 'salamander') return { lead: [8, 0.32], comp: [-2, 0.28], lh: [2, 0.3] }[role] || [-2, 0.28];
@@ -194,20 +194,28 @@
     g.ready = verb.ready;
     const buses = [];
     function setBus(bus, ramp) {
-      const v = player.mix[bus.part];
-      if (!v) return;
+      // GS의 물리 채널을 현재 편성의 믹서에 연결한다. 피아노와 기본 밴드는 역할별로 묶는다.
+      const ch = bus.part;
+      const part = typeof ch !== 'number' ? ch : g.ensemble ? JZ.channelMix(ch)
+        : ({ 0: 'melody', 1: 'comp', 2: 'bass', 9: 'drums' })[ch];
+      const v = player.mix[part] || { db: 0, pan: 0, reverb: 100 };
+      const level = g.ensemble && typeof ch === 'number' ? 6 : bus.db;
       const set = (param, value) => {
         if (ramp) param.rampTo(value, 0.03);
         else param.value = value;
       };
-      set(bus.level.volume, player.muted[bus.part] ? -100 : bus.db + v.db);
+      set(bus.level.volume, player.muted[part] ? -100 : level + v.db);
       set(bus.pan.pan, v.pan / 100);
       set(bus.wet.gain, bus.send * v.reverb / 100);
     }
     g.updateMix = () => buses.forEach(b => setBus(b, true));
+    g.route = arr => {
+      g.ensemble = arr.ensemble;
+      buses.forEach(b => setBus(b, false));
+    };
     g.bus = (db, send, part) => {
       const level = new Tone.Volume(db).connect(g.glue);
-      if (!part) return level;
+      if (part == null) return level;
       const wet = new Tone.Gain(send).connect(verb);
       level.connect(wet);
       // Panner 기본값은 입력을 모노로 합치므로 스테레오 녹음의 두 채널을 유지한다.
@@ -228,10 +236,10 @@
     // 원곡에서 같은 악기를 쓰는 트랙도 채널별 음량과 패닝을 독립적으로 처리한다.
     g.inst = (n, role, src) => {
       const channel = role === 'original' && n.track != null ? n.voice.channel : null;
-      const key = role + ':' + src + (channel == null ? '' : ':' + channel);
+      const key = role + ':' + src + (channel == null ? '' : ':' + channel) + (n.mix !== n.part ? ':' + n.mix : '');
       if (g.insts[key]) return g.insts[key];
       const [db, send] = levelFor(role === 'original' ? 'lead' : role, src);
-      const part = { lead: 'melody', comp: 'comp', lh: 'comp', bass: 'bass', drum: 'drums' }[role];
+      const part = n.mix === 'original' ? null : n.mix;
       // 기존 세트의 레벨은 중앙의 모노 패닝에서 빠지던 3 dB를 반영해 보정한다.
       const out = channel == null ? g.bus(db - (part && !src.startsWith('studio/') ? 3 : 0), send, part)
         : new Tone.Volume(db).connect(g.channels.get(channel).input);
@@ -363,6 +371,7 @@
     try {
       Tone.setContext(off);
       const g = buildGraph(player, false);
+      g.route(arr);
       g.applyEQ(player.eq);
       g.applyFx(arr.fx);
       const gm = notes.filter(n => n.voice.bank === 'gs');
@@ -547,6 +556,7 @@
     play(arr, fromBeat = 0, loopEnd = null, offsetBeats = 0) {
       this.stop();
       const T = Tone.Transport;
+      this.g.route?.(arr);
       this.g.applyFx(arr.fx);
       if (arr.fx && arr.fx.crackle) this.g.crackle.start();
       this.spb = 60 / arr.bpm;
@@ -579,7 +589,7 @@
         let dur = Math.max(arr.tracks ? 0.001 : 0.04, (held ? n.dur + offset : n.dur) * this.spb);
         if (loopEnd != null) dur = Math.min(dur, (loopEnd - fromBeat) * this.spb - at);
         T.schedule((time) => {
-          if (!this.muted[n.part]) this.g.trigger(n, time, dur, held ? -offset * this.spb : 0);
+          if (!this.muted[n.mix]) this.g.trigger(n, time, dur, held ? -offset * this.spb : 0);
         }, at);
       }
       if (loopEnd == null) T.schedule((time) => Tone.Draw.schedule(() => this._finished(), time), (arr.total - fromBeat) * this.spb + 1.5);
@@ -655,7 +665,7 @@
     async render(arr, { muted = {}, onProgress = () => {}, onStatus = () => {} } = {}) {
       await this.prepare(arr, onStatus);
       const duration = arr.total * 60 / arr.bpm + 3;
-      const notes = this._readyEvents(arr).filter(n => !muted[n.part]);
+      const notes = this._readyEvents(arr).filter(n => !muted[n.mix]);
       const out = await renderOffline(this, arr, notes, duration, muted, onProgress);
       // 리미터를 넘는 순간 피크가 있으면 전체를 -1 dBFS로 낮춰 파일에서 잘리지 않게
       let peak = 0;

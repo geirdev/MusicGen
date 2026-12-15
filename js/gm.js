@@ -13,9 +13,9 @@
   }
 
   function noteEvents(n, time, dur) {
-    const { channel, program } = n.voice;
+    const { channel, program, midiBank } = n.voice;
     const off = { channel, pitch: n.pitch, original: n.part === 'original' };
-    return [{ ...off, program, velocity: Math.max(1, Math.round(n.vel * 127)), time },
+    return [{ ...off, program, midiBank, velocity: Math.max(1, Math.round(n.vel * 127)), time },
       { ...off, time: time + dur }];
   }
 
@@ -88,7 +88,7 @@
     const audio = context.rawContext;
     await loadModules(audio);
     const options = {
-      numberOfInputs: 0, numberOfOutputs: 5, outputChannelCount: [2, 2, 2, 2, 2],
+      numberOfInputs: 0, numberOfOutputs: 17, outputChannelCount: Array(17).fill(2),
       processorOptions: { bank, events },
     };
     // Tone의 실시간 Context는 표준화된 래퍼를, 오프라인 렌더는 네이티브 Context를 사용한다.
@@ -99,8 +99,9 @@
       node.onprocessorerror = () => reject(new Error('GeneralUser GS 음원을 시작하지 못했습니다.'));
     });
     Tone.connect(node, g.bus(6, 0), 0);
-    for (const [i, part] of ['melody', 'comp', 'bass', 'drums'].entries()) {
-      Tone.connect(node, g.bus([9, 4, 7, 5][i], [0.2, 0.16, 0.05, 0.06][i], part), i + 1);
+    for (let ch = 0; ch < 16; ch++) {
+      const [db, send] = ({ 0: [9, 0.2], 1: [4, 0.16], 2: [7, 0.05], 9: [5, 0.06] })[ch] || [6, 0.14];
+      Tone.connect(node, g.bus(db, send, ch), ch + 1);
     }
     await ready;
     g.gs = node.port;

@@ -72,3 +72,54 @@ test('original solo stays solo and orchestral sections have individual, playable
   assert.ok(!a.notes.some(n => n.part === 'drums'));
   assert.equal(new Set(a.tracks.map(t => t.channel)).size, a.tracks.length);
 });
+
+test('arranged MIDI and playback agree on names, channels, banks, kit, changes and overrides', () => {
+  const input = layeredSong();
+  const a = JZ.arrange(JZ.analyze(input), { mode: 'original', form: 'solo', seed: 21 });
+  const voices = JZ.defaultVoices();
+  const player = new JZ.Player();
+  function check(muted = {}) {
+    JZ.syncEnsemble(a, voices);
+    const events = player._events(a).filter(n => !muted[n.mix]);
+    const file = JZ.importMidi(JZ.exportMidi(a, muted), 'Arrangement');
+    const tracks = a.tracks.filter(t => !muted[JZ.channelMix(t.channel)]);
+    assert.deepEqual(file.tracks.map(t => t.channel), tracks.map(t => t.channel));
+    assert.deepEqual(file.tracks.slice(3).map(t => t.name), tracks.slice(3).map(t => t.name));
+    for (const [i, t] of tracks.entries()) {
+      const played = events.filter(n => n.track === a.tracks.indexOf(t));
+      const written = file.notes.filter(n => n.track === i);
+      assert.deepEqual(written.map(n => [n.pitch, n.program, n.bank || 0]),
+        played.map(n => [n.pitch, n.voice.program, n.voice.midiBank]));
+    }
+    return events;
+  }
+  let notes = check();
+  assert.ok(notes.every(n => n.voice.bank === 'gs'));
+  assert.deepEqual([...new Set(notes.filter(n => !n.track).map(n => n.voice.program))], [65, 40]);
+  voices.source[0] = { program: 0, set: 'studio' };
+  voices.source[2] = { program: 40 };
+  notes = check({ ch7: true });
+  assert.ok(notes.filter(n => !n.track).every(n => n.sample?.voice === 'c5'));
+  assert.ok(notes.filter(n => n.track === 2).every(n => n.voice.program === 40));
+  voices.ensemble.track0 = { program: 60, set: 'gs' };
+  notes = check();
+  assert.ok(notes.filter(n => !n.track).every(n => n.voice.program === 60 && n.voice.bank === 'gs'));
+  assert.deepEqual(voices.source[0], { program: 0, set: 'studio' });
+  assert.deepEqual(input, layeredSong());
+});
+
+test('a new sound library can be selected for the arrangement without replacing original programs', () => {
+  const a = JZ.arrange(JZ.analyze(JZ.importMidi(blue, 'Blue Hour')), { mode: 'orchestra' });
+  const voices = JZ.defaultVoices();
+  voices.source[2] = { set: 'studio' };
+  JZ.syncEnsemble(a, voices);
+  const bytes = JZ.exportMidi(a);
+  voices.ensembleSet = 'fluid';
+  JZ.syncEnsemble(a, voices);
+  const notes = new JZ.Player()._events(a);
+  assert.ok(notes.filter(n => !n.track).every(n => n.voice.bank.startsWith('FluidR3_GM/')));
+  assert.ok(notes.filter(n => n.track === 2).every(n => n.voice.key === 'studio'));
+  assert.deepEqual(JZ.exportMidi(a), bytes);
+  assert.deepEqual(programs(a, 0), [66, 59]);
+  assert.equal(voices.sourceSet, 'gs');
+});
