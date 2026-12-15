@@ -12,7 +12,7 @@ Save a `.musicgen` project to keep working later. Export MIDI, WAV, MP3 or a two
 
 This opens `http://localhost:8765` in your browser. Press `Ctrl+C` in the terminal to stop it.
 
-Running the app requires only Python 3 and a modern browser. The default piano trio, Tone.js, the MIDI parser and the abcjs notation renderer are bundled in `vendor/`. You can play the opening arrangement and export a stereo WAV without an internet connection. Additional instrument sets, guitars, electric instruments, web fonts, audio transcription and the MP3 encoder use the network.
+Running the app requires only Python 3 and a modern browser with AudioWorklet support. Use localhost or HTTPS. The default piano trio, GeneralUser GS, Tone.js, MIDI readers and abcjs are bundled in `vendor/`. You can play MIDI and export a stereo WAV without an internet connection. Optional online instrument sets, web fonts, audio transcription and the MP3 encoder use the network.
 
 ## Workspaces
 
@@ -28,11 +28,22 @@ Choose **작곡** in the top bar to write a new song. To import a file, choose *
 | 작곡 | Choose a mood, key, meter and length, then generate a new melody and chords |
 | 편곡 | Choose a band style or solo piano genre, adjust rhythm and harmony, change the playing difficulty or generate another variation |
 | 곡 편집 | Lock chords, rewrite sections, set the melody track and correct the recording's beat grid |
-| 사운드 | Mix parts, change instruments and adjust the equalizer |
+| 사운드 | Choose instruments and sound libraries for each track or part, mix parts and adjust the equalizer |
 
-[Listening screen](docs/listening.jpg) · [Piano score](docs/sheet.jpg) · [Composer](docs/composer.jpg) · [Instrument sets](docs/sets.jpg)
+[Listening screen](docs/listening.jpg) · [Piano score](docs/sheet.jpg) · [Composer](docs/composer.jpg) · [Track instruments](docs/instruments.jpg) · [Instrument sets](docs/sets.jpg)
 
 Changing tabs keeps playback running in the bottom player. Click its song title to return to **감상**. The main tabs work with Left, Right, Home, End and browser history. On narrow screens **편곡 → 스타일** opens the style picker separately from the settings. Use **저장** in any tab to save or export.
+
+## Playing a MIDI file
+
+Open **곡 열기 → 악기 설정 예제 열기 · Blue Hour** to try the [eight-bar example](samples/Blue%20Hour.mid). Press play to hear the tenor sax switch to muted trumpet halfway through, accompanied by electric piano, upright bass and jazz drums.
+
+MIDI files start in **원본 MIDI**. The player follows the original channels, notes, velocity, tempo map, controller messages and instrument changes. Channel 10 carries percussion. MusicGen excludes those notes from melody and chord analysis. In **사운드**, choose **원본 MIDI** or **편곡** to select which version to hear, change and export.
+
+1. In **악기 설정**, choose an instrument in the **악기** column. Choosing **원본** follows all program changes in that track. A numbered instrument replaces them for the whole track.
+2. Choose the sound library independently in **가상악기**. For example, set the Chords track to grand piano and choose Yamaha C5, leaving the horn on GeneralUser GS. The **가상악기** tab sets a default for all rows marked **기본** in the selected version.
+3. In **편곡**, choose **원본 악기 가져오기** to copy the first instrument from each matching source track. The arrangement keeps its own notes and form. **편곡 기본값** returns to the style's instrumentation. Band and solo piano assignments are independent.
+4. In **원본 MIDI**, choose **원본으로 복원** to clear the per-track overrides. Switching songs clears assignments. Saving a project keeps both versions and the selected sound libraries.
 
 ## Reading the score
 
@@ -57,11 +68,12 @@ The editor and playback loop use different bar numbers.
 | --- | --- |
 | 프로젝트 저장 | A local `.musicgen` file with song data, edits, variation number, settings, mix, EQ and loop |
 | 편곡을 MIDI로 | One track per audible part, with separate hands in solo piano mode |
+| 원본을 MIDI로 | Original MIDI with instrument overrides. If only the sound library changes, the file is byte-for-byte identical to the imported MIDI. |
 | 피아노 악보 저장 | Two-staff MusicXML 4.0 in solo piano mode. Notes are rounded to sixteenths before swing, timing variations and the final slowdown. |
-| 편곡을 WAV로 / MP3로 | Stereo audio with the current sounds, mix and EQ. MP3 uses 192 kbps. |
+| 원본을 / 편곡을 WAV로 또는 MP3로 | Stereo audio of the selected version with the current sounds and EQ. MP3 uses 192 kbps. |
 | 오디오를 바꾼 MIDI / 작곡한 곡을 MIDI로 | Transcribed notes or the composed melody and accompaniment before arrangement |
 
-**Audio projects include a copy of the original recording.** Consider this before sharing a project. MIDI imports are stored as parsed song data. Drop a project on the page to reopen it. Undo and redo cover up to 40 song edits during the current session. Reopening starts a new history.
+**New MIDI and audio projects include the original file.** Consider this before sharing a project. Earlier MIDI projects can use only the events they stored. Reimport the MIDI to recover missing drums and controllers. Drop a project on the page to reopen it. Undo and redo cover up to 40 song edits during the current session. Reopening starts a new history.
 
 Mute and solo affect the arrangement exports, including MIDI and MusicXML. Mixer levels, pan, reverb and EQ affect playback and the WAV/MP3 files. The player volume control affects listening only. Audio export runs in a separate browser frame. Cancelling a render leaves playback available.
 
@@ -126,11 +138,12 @@ Analysis starts in 4/4. Open **곡 편집 → 원곡 정보 → 오디오 박자
 
 ## Instrument sets
 
-Choose **사운드 → 악기 소리 → 스튜디오 · C5 그랜드** to hear the recorded trio. The piano switches between six stereo recordings per sampled key according to touch and plays the resonance of the strings on release. Repeated double bass plucks alternate between two takes. Each drum hit cycles through three takes at the selected intensity. Playback and audio export use the same selection order.
+Choose **사운드 → 가상악기 → 스튜디오 · C5 그랜드** to hear the recorded trio. The piano switches between six stereo recordings per sampled key according to touch and plays the resonance of the strings on release. Repeated double bass plucks alternate between two takes. Each drum hit cycles through three takes at the selected intensity. Playback and audio export use the same selection order.
 
 | Set | What it uses |
 | --- | --- |
-| 스튜디오 · C5 그랜드 (default) | Salamander Yamaha C5 grand, Meatbass double bass and Virtuosity Drums from local files. Musyng Kite supplies guitars, electric piano, clavinet and electric bass online. |
+| 스튜디오 · C5 그랜드 (arrangement default) | Local Salamander Yamaha C5 grand, Meatbass double bass and Virtuosity Drums. Musyng Kite supplies the usual guitars, electric piano, clavinet and electric bass online. GeneralUser GS covers additional programs. |
+| GeneralUser GS (MIDI default) | Local SoundFont with 128 GM instruments and 13 drum kits, loaded on demand (31 MB). Supports MIDI pitch bends, bank selection and pedal. |
 | 기존 스튜디오 | Previous set with single-layer Salamander piano, Musyng Kite backing instruments and VCSL percussion |
 | MusyngKite 정밀 | A separate Musyng Kite sample for each semitone in the supported instrument ranges. Larger download. |
 | MusyngKite | All instruments from the Musyng Kite General MIDI soundfont + VCSL drums |
@@ -138,7 +151,7 @@ Choose **사운드 → 악기 소리 → 스튜디오 · C5 그랜드** to hear 
 | FatBoy | All instruments from FatBoy + VCSL drums |
 | Light (가벼운 소리) | Salamander piano, a small selection of VCSL percussion and synthesized backing instruments |
 
-The bundled trio uses about 16 MB on disk. The browser loads just the recordings needed for the current music and reuses them across plays and exports. If a sample is unavailable, the player falls back to an available sound and retries the missing file on the next play. Brushes, sub bass and vinyl noise are synthesized, as is the kick outside the default set.
+The bundled trio uses about 16 MB on disk. The browser loads just the recordings needed for the current music and reuses them across plays and exports. If an online melodic bank fails, the player uses the same program from GeneralUser GS and retries the missing bank on the next play. Sample-based alternatives follow original volume, expression, pan and sustain. Use GeneralUser GS for pitch bends. The virtual instrument selection does not load external VST or AU plug-ins.
 
 ## Equalizer
 
@@ -179,7 +192,8 @@ The same settings and variation number always produce the same arrangement.
 - If melody detection picks the wrong part, choose a track under **곡 편집 → 원곡 정보 → 멜로디 트랙**. Changing the track after structural edits reanalyzes the original song. You can undo this change.
 - The arranger keeps the melody and chords and replaces the original accompaniment, including riffs, bass lines and interludes. Songs whose identity is a backing riff will sound quite different.
 - Audio transcription of dense mixes is approximate. Meter and downbeat correction cannot recover missing notes.
-- Tempo changes within a song are ignored (the longest-held tempo is used). Bars lasting three quarter notes, including 6/8, use 3/4 patterns. The remaining meters use 4/4.
+- MIDI import expects ticks per quarter note and at least one pitched track for analysis. Playback targets General MIDI. Hardware-specific SysEx, proprietary patches and effects may sound different.
+- Arrangements use the longest-held tempo. Bars lasting three quarter notes, including 6/8, use 3/4 patterns. The remaining meters use 4/4.
 - Sources and edited songs are limited to 4,096 bars. A long WAV/MP3 render needs memory for the full stereo buffer. Split very long songs for export.
 - MusicXML simplifies triplets, grace notes and performance timing. Check the score in your notation editor before printing.
 
@@ -189,6 +203,8 @@ See the [studio sample notes](vendor/studio/README.md) for source revisions, pro
 
 | What | License |
 | --- | --- |
+| [GeneralUser GS 2.0.3](https://www.schristiancollins.com/generaluser) by S. Christian Collins | [GeneralUser GS License 2.0](vendor/gm/GeneralUser.LICENSE) |
+| [SpessaSynth Core, midi-file and dependencies](vendor/gm/README.md) | Apache 2.0 and MIT |
 | Salamander Grand Piano V3 (Alexander Holm) | CC BY 3.0 |
 | [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass) (Karoryfer Samples) | CC0 1.0 |
 | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) (Versilian Studios, Karoryfer Samples and Austin McMahon) | CC0 1.0 |
@@ -200,7 +216,7 @@ See the [studio sample notes](vendor/studio/README.md) for source revisions, pro
 | [Tone.js](https://github.com/Tonejs/Tone.js), @tonejs/midi | MIT |
 | [lamejs](https://github.com/zhuker/lamejs) MP3 encoder | LGPL 3.0 |
 
-The sound credits are also available under **사운드 → 악기 소리 → 사용한 소리와 라이선스**. [abcjs](https://github.com/paulrosen/abcjs) renders the sheet music under the [MIT license](vendor/abcjs_basic.LICENSE).
+The sound credits are also available under **사운드 → 가상악기 → 사용한 소리와 라이선스**. [abcjs](https://github.com/paulrosen/abcjs) renders the sheet music under the [MIT license](vendor/abcjs_basic.LICENSE).
 
 ## Tests
 
@@ -224,6 +240,7 @@ Set `MUSICGEN_URL` for a different local address. The browser tests block extern
 
 ```
 index.html         Page
+render.html        Isolated audio export frame
 css/style.css      Workspace layout, controls and dialogs
 css/player.css     Listening layout and persistent playback controls
 css/sheet.css      Score page and measure highlights
@@ -233,6 +250,11 @@ js/timeline.js     Playback overview and seeking
 js/theory.js       Chord types, scales, key detection, seeded random numbers
 js/styles.js       Band style definitions (patterns, chord colors, instruments, colors)
 js/analyze.js      Melody, key, chord and tempo analysis for MIDI
+js/midi.js         Original MIDI timing, channel events and program edits
+js/voices.js       Instrument, drum kit and sound library routing
+js/instruments.js  Per-track and per-part instrument controls
+js/gm.js           Channel controls and General MIDI playback
+js/gm-worklet.js   SoundFont synthesizer in the audio thread
 js/harmony.js      Chord colors, substitutions and scales
 js/rhythm.js       Comping, bass lines and drum patterns
 js/arrange.js      Band form, melodic variation, soloing and performance timing
@@ -260,5 +282,6 @@ samples/           Test MIDI files
 tests/             Node and optional browser tests
 tools/prepare_studio.py  Optional script to rebuild the studio samples
 vendor/            Bundled Tone.js, MIDI and abcjs distributions and licenses
+vendor/gm/         GeneralUser GS, synthesizer and MIDI parser bundles
 vendor/studio/     Grand piano, upright bass and jazz drum samples and credits
 ```

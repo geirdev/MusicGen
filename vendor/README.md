@@ -5,3 +5,5 @@ Browser distributions bundled unchanged so composition, arrangement and MIDI I/O
 - [abcjs 6.7.3](https://www.npmjs.com/package/abcjs/v/6.7.3) browser build with abcjs_basic.LICENSE for rendering sheet music
 
 The [studio recordings](studio/README.md) include processed samples of grand piano, double bass and jazz drums. Their credits, licenses and rebuild instructions are in that directory.
+
+The [General MIDI files](gm/README.md) include the GeneralUser GS SoundFont, the worklet synthesizer and the MIDI event parser with their licenses.
