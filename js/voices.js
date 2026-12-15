@@ -75,16 +75,6 @@
       : { melody: GM_PROGRAM[s.lead], comp: GM_PROGRAM[s.comp], bass: GM_PROGRAM[s.bass], drums: 0 };
   }
 
-  function midiParts(input, song, voices) {
-    const tracks = input.tracks.map((t, i) => ({ ...t, id: i, program: voices[i]?.program ?? t.program ?? 0 }))
-      .filter(t => t.count);
-    const lead = tracks.find(t => t.id === song.melodyTracks[0]) || tracks.find(t => !t.isDrum);
-    const others = tracks.filter(t => !t.isDrum && t !== lead);
-    const bass = others.find(t => t.program >= 32 && t.program <= 39) || others.find(t => /bass|베이스/i.test(t.name));
-    const comp = others.find(t => t !== bass);
-    return { melody: lead, comp, bass, drums: tracks.find(t => t.isDrum) };
-  }
-
   // 메뉴에 표시한 음원과 재생기가 쓰는 음원이 같아야 한다.
   function resolveBank(key, program, kit, source, styleSub = false) {
     const set = JZ.SOUND_SETS[key];
@@ -135,6 +125,6 @@
     });
   }
 
-  Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, defaultVoices, partPrograms, midiParts,
+  Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, defaultVoices, partPrograms,
     bankLabel, assignVoices, syncEnsemble, trackPatch, channelMix });
 })(typeof window !== 'undefined' ? window : globalThis);

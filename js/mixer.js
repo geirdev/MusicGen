@@ -2,18 +2,36 @@
   const JZ = root.JZ;
   const names = { melody: '멜로디', comp: '컴핑', bass: '베이스', drums: '드럼' };
   function createMixer(el, onChange) {
-    const checks = [...document.querySelectorAll('#parts input')];
+    const parts = document.getElementById('parts');
+    let visible = [];
     let mix = JZ.defaultMix();
     const fields = [
       ['db', '음량', -36, 12, ' dB'], ['pan', '좌우', -100, 100, ''], ['reverb', '리버브', 0, 200, '%'],
     ];
-    function draw(mode) {
+    function draw(arr) {
+      const labels = arr?.piano ? { melody: '오른손', comp: '왼손' } : arr?.ensemble ? {} : names;
+      if (arr?.ensemble) {
+        for (const t of arr.tracks) {
+          if (!t.count) continue;
+          const key = JZ.channelMix(t.channel);
+          const text = t.name || '트랙 ' + (t.source + 1);
+          labels[key] = labels[key] ? labels[key] + ' · ' + text : (t.channel + 1) + '. ' + text;
+        }
+      }
+      visible = Object.keys(labels);
       el.replaceChildren();
-      for (const cb of checks) {
-        const part = cb.value, v = mix[part];
+      parts.replaceChildren(parts.querySelector('legend'));
+      for (const [part, name] of Object.entries(labels)) {
+        const v = mix[part] ??= JZ.defaultMix().comp;
+        const label = document.createElement('label');
+        label.className = 'part-' + part;
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = part;
         cb.checked = v.on;
-        const name = mode === 'piano' ? { melody: '오른손', comp: '왼손' }[part] : names[part];
-        if (!name) continue;
+        cb.onchange = () => { v.on = cb.checked; onChange(); };
+        label.append(cb, name);
+        parts.append(label);
         const row = document.createElement('div');
         row.className = 'mix-row';
         const heading = document.createElement('b');
@@ -50,16 +68,14 @@
         el.appendChild(row);
       }
     }
-    function muted(mode) {
-      const visible = checks.filter(cb => mode === 'band' || ['melody', 'comp'].includes(cb.value));
-      const solo = visible.some(cb => mix[cb.value].solo && cb.checked);
-      return Object.fromEntries(checks.map(cb => [cb.value, !cb.checked || (solo && !mix[cb.value].solo)]));
+    function muted() {
+      const solo = visible.some(part => mix[part].solo && mix[part].on);
+      return Object.fromEntries(visible.map(part => [part, !mix[part].on || (solo && !mix[part].solo)]));
     }
-    for (const cb of checks) cb.addEventListener('change', () => { mix[cb.value].on = cb.checked; });
     return {
       draw, muted,
       get value() { return mix; },
-      set(value, mode) { mix = value; draw(mode); onChange(); },
+      set(value, arr) { mix = value; if (arr) { draw(arr); onChange(); } },
     };
   }
   JZ.createMixer = createMixer;

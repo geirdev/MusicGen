@@ -344,14 +344,17 @@ test(engine + ' MIDI original, per-track voices, arranged parts, project recover
   await click('sound-arranged');
   await page.waitForFunction(() => MusicGen.state.playing === 'arr');
   await click('stop');
-  await click('voice-copy');
-  assert.equal(await selected('melody-program'), '56');
-  await set('comp-program', '48');
-  await set('comp-set', 'gs');
+  assert.equal(await selected('mode'), 'original');
+  assert.equal(await page.locator('.voice-row').count(), 3);
+  assert.match(await page.innerText('#voice-track0-program option:checked'), /원곡 · 트럼펫/);
+  assert.match(await page.innerText('#voice-track1-set option:checked'), /Meatbass/);
+  assert.deepEqual(read(await save('midi')), [[2, 56], [4, 32], [9, 40]]);
+  await set('track0-program', '48');
+  await set('track0-set', 'gs');
   await click('to-sets');
-  await page.click('.set-card:has(input[value=gs])');
+  await page.click('.set-card:has(input[value=studio])');
   await click('to-voices');
-  assert.deepEqual(read(await save('midi')), [[0, 56], [1, 48], [2, 32], [9, 40]]);
+  assert.deepEqual(read(await save('midi')), [[2, 48], [4, 32], [9, 40]]);
   await click('sound-original');
   assert.equal(await selected('1-set'), 'studio');
   const project = await save('project');
@@ -366,9 +369,14 @@ test(engine + ' MIDI original, per-track voices, arranged parts, project recover
   await click('voice-reset');
   assert.deepEqual(await save('midi'), bytes);
   await click('sound-arranged');
-  assert.equal(await selected('comp-program'), '48');
-  assert.equal(await selected('comp-set'), 'gs');
-  assert.equal(await page.evaluate(() => MusicGen.player.setKey), 'gs');
+  assert.equal(await selected('track0-program'), '48');
+  assert.equal(await selected('track0-set'), 'gs');
+  assert.equal(await page.evaluate(() => MusicGen.state.arr.setKey), 'studio');
+  assert.deepEqual(read(await save('midi')), [[2, 48], [4, 33], [9, 32]]);
+  await click('voice-reset');
+  assert.equal(await page.evaluate(() => MusicGen.state.arr.setKey), 'gs');
+  assert.equal(await selected('track0-program'), '');
+  assert.match(await page.innerText('#voice-rows'), /악기 변경 있음/);
   for (const width of [320, 390, 720, 1280]) {
     await page.setViewportSize({ width, height: 820 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -381,5 +389,78 @@ test(engine + ' MIDI original, per-track voices, arranged parts, project recover
   assert.equal(await selected('0-program'), '');
   assert.match(await page.innerText('#voice-rows'), /테너 색소폰/);
   assert.deepEqual(await page.evaluate(() => [...new Set(MusicGen.state.midi.notes.filter(n => n.track === 0).map(n => n.program))]), [66, 59]);
+  assert.deepEqual(errors, []);
+});
+
+test(engine + ' instrumentation choices retain the imported arrangement through playback, edits and saving', async t => {
+  const JZ = require('./engine.cjs');
+  const { page, errors, save } = await openPage(t, '#arrange');
+  const click = id => page.click('#' + id);
+  const count = () => page.locator('.voice-row').count();
+  const current = async () => JZ.importMidi(await save('midi'), 'Export');
+  const expected = [[0, 66], [1, 4], [2, 32], [9, 32]];
+  function checkOriginal(input) {
+    assert.deepEqual(input.tracks.slice(0, 4).map(t => [t.channel, t.program]), expected);
+    assert.deepEqual([...new Set(input.notes.filter(n => !n.track).map(n => n.program))], [66, 59]);
+    assert.deepEqual(input.tracks.slice(0, 4).map(t => t.name), ['Melody', 'Chords', 'Bass', 'Drums']);
+  }
+  await click('tab-piano');
+  await click('open-library');
+  await click('midi-example');
+  await page.waitForSelector('#sound-original[aria-pressed=true]');
+  await click('to-arrange');
+  assert.equal(await page.getAttribute('#tab-original', 'aria-pressed'), 'true');
+  await page.click('#style-list label:has([value=bossa])');
+  assert.equal(await page.getAttribute('#original', 'aria-pressed'), 'false');
+  await click('reroll');
+  checkOriginal(await current());
+  await click('tab-band');
+  checkOriginal(await current());
+  await page.focus('#tab-band');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.getAttribute('#tab-orchestra', 'aria-pressed'), 'true');
+  await click('ensemble-edit');
+  assert.equal(await count(), 9);
+  assert.equal(await page.inputValue('#voice-mode'), 'orchestra');
+  const orchestra = await current();
+  checkOriginal(orchestra);
+  assert.deepEqual(orchestra.tracks.slice(4).map(t => t.program), [48, 42, 73, 60, 46]);
+  await page.selectOption('#voice-flute-program', '68');
+  await click('to-mix');
+  assert.equal(await page.locator('.mix-row').count(), 9);
+  await page.fill('#mix-ch5-pan', '-80');
+  await page.click('.mix-row:has(#mix-ch5-pan) button');
+  const solo = await current();
+  assert.deepEqual(solo.tracks.map(t => [t.name, t.channel, t.program]), [['플루트', 5, 68]]);
+  const wav = await save('wav');
+  let left = 0, right = 0;
+  for (let i = 44; i < wav.length; i += 4) {
+    left += wav.readInt16LE(i) ** 2;
+    right += wav.readInt16LE(i + 2) ** 2;
+  }
+  assert.ok(left > right * 1.5 && right > 1e6, 'the orchestral track should be audible and panned');
+  const project = await save('project');
+  await click('to-voices');
+  await page.selectOption('#voice-mode', 'piano');
+  assert.equal(await count(), 2);
+  assert.deepEqual((await current()).tracks.map(t => t.program), [0, 0]);
+  await page.selectOption('#voice-mode', 'original');
+  assert.equal(await count(), 4);
+  checkOriginal(await current());
+  await page.locator('#file').setInputFiles({ name: 'saved.musicgen', mimeType: 'application/octet-stream', buffer: project });
+  await page.waitForSelector('#voice-flute-program');
+  assert.equal(await page.inputValue('#voice-flute-program'), '68');
+  assert.equal(await page.inputValue('#mix-ch5-pan'), '-80');
+  assert.deepEqual((await current()).notes, solo.notes);
+  await click('to-mix');
+  await click('mix-reset');
+  checkOriginal(await current());
+  for (const width of [320, 390, 720, 1024]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const target of ['to-arrange', 'ensemble-edit', 'to-mix']) {
+      await click(target);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), target + ' at ' + width);
+    }
+  }
   assert.deepEqual(errors, []);
 });

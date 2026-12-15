@@ -58,3 +58,32 @@ test('instrument maps are optional and reject invalid programs, providers and tr
     await assert.rejects(JZ.readProject(JZ.packProject(data)), /프로젝트/);
   }
 });
+
+test('preserved MIDI parts and edited percussion survive a project reload', async () => {
+  const bytes = require('./midi-fixture.cjs')();
+  const input = JZ.importMidi(bytes, 'Combo');
+  const state = {
+    ...snapshot(), source: 'midi', input: { name: input.name }, mode: 'orchestra',
+    song: JZ.orderSections(JZ.analyze(input), [0, 0]), voices: JZ.defaultVoices(),
+  };
+  state.opts.orchestraStyle = 'plain';
+  state.mix.ch4 = { ...state.mix.bass, db: -4 };
+  state.voices.ensemble.track1 = { program: 34, set: 'gs' };
+  state.voices.ensemble.flute = { program: 72 };
+  const restored = await JZ.readProject(JZ.packProject(state, bytes));
+  assert.deepEqual(restored.song.backing, state.song.backing);
+  assert.deepEqual(restored.voices, state.voices);
+  assert.deepEqual(restored.mix, state.mix);
+  for (const corrupt of [
+    s => { s.mix.ch16 = s.mix.ch4; },
+    s => { s.voices.ensemble.track999 = { program: 3 }; },
+    s => { s.voices.ensembleSet = 'bad'; },
+    s => { s.song.backing[0].track = 10; },
+    s => { s.song.melody[0].program = 200; },
+    s => { s.opts.orchestraStyle = 'unknown'; },
+  ]) {
+    const s = structuredClone(state);
+    corrupt(s);
+    await assert.rejects(JZ.readProject(JZ.packProject(s, bytes)), /프로젝트/);
+  }
+});

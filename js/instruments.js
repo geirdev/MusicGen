@@ -26,49 +26,45 @@
   const number = n => String(n).padStart(2, '0');
 
   function drawInstruments(state, original, setKey, onChange) {
-    const { voices, arr, input, song, mode } = state;
-    const scope = original ? 'source' : mode;
+    const { voices, arr, input, mode } = state;
+    const scope = original ? 'source' : arr.ensemble ? 'ensemble' : mode;
     const settings = voices[scope];
-    const defaults = JZ.partPrograms(arr);
-    const parts = original ? input.tracks.map((t, id) => ({ ...t, id })).filter(t => t.count) :
-      Object.entries(defaults).map(([id, program]) => ({
+    const tracked = original || !!arr.ensemble;
+    const parts = original ? input.tracks.map((t, id) => ({ ...t, id })).filter(t => t.count)
+      : arr.ensemble ? arr.tracks.filter(t => t.count)
+      : Object.entries(JZ.partPrograms(arr)).map(([id, program]) => ({
         id, name: (arr.piano ? hands : labels)[id], program, isDrum: id === 'drums',
       }));
 
-    $('voice-title').textContent = original ? '원본 MIDI 트랙' : arr.piano ? '양손 악기 설정' : '밴드 악기 구성';
-    $('voice-part').textContent = original ? '트랙 · 채널' : '파트';
+    $('voice-title').textContent = (original ? '원본 MIDI' : '편곡') + ' · ' + parts.length + '개 파트';
+    $('voice-mode').hidden = original;
+    $('voice-part').textContent = tracked ? '트랙 · 채널' : '파트';
+    const inherit = !original && state.midi && arr.ensemble;
     $('voice-help').textContent = original
-      ? '‘원본’을 선택하면 곡 중간의 악기 변경도 따라갑니다. 피치 벤드를 들으려면 GeneralUser GS를 선택하세요.'
+      ? '원본 설정은 편곡에도 이어집니다. 피치 벤드를 들으려면 GeneralUser GS를 선택하세요.'
+      : inherit ? '‘원곡’은 원본 MIDI에서 선택한 악기와 곡 중간의 악기 변경을 따릅니다. 여기서 바꾼 설정은 편곡에만 적용됩니다.'
       : '악기는 MIDI에도 저장됩니다. 가상악기는 재생과 WAV·MP3에 적용됩니다.';
-    $('voice-reset').textContent = original ? '원본으로 복원' : '편곡 기본값';
-    $('voice-reset').disabled = !Object.keys(settings).length;
+    $('voice-reset').textContent = original ? '원본으로 복원' : '설정 초기화';
+    $('voice-reset').disabled = !parts.some(t => settings[t.id]) && !(inherit && voices.ensembleSet);
     $('voice-reset').onclick = () => {
-      voices[scope] = {};
-      onChange(original ? '원본 악기를 복원했습니다.' : '편곡의 기본 악기를 복원했습니다.');
-    };
-    $('voice-copy').hidden = !state.midi || original;
-    $('voice-copy').onclick = () => {
-      const parts = JZ.midiParts(input, song, voices.source);
-      let count = 0;
-      for (const id in defaults) {
-        const t = parts[id] || (arr.piano && id === 'comp' ? parts.bass : null);
-        if (!t) continue;
-        settings[id] = { ...settings[id], program: t.program };
-        count++;
-      }
-      onChange(count + '개 파트에 원본 트랙의 첫 악기를 적용했습니다.');
+      for (const t of parts) delete settings[t.id];
+      if (inherit) delete voices.ensembleSet;
+      onChange(original ? '원본 악기를 복원했습니다.' : '현재 편성의 기본 악기를 복원했습니다.');
     };
     const rows = $('voice-rows');
     const focus = rows.contains(document.activeElement) ? document.activeElement.id : null;
     rows.replaceChildren();
     for (const t of parts) {
-      const { id, isDrum, program = 0 } = t;
+      const { id, isDrum } = t;
+      const source = t.source != null ? voices.source[t.source] || {} : null;
+      const program = source?.program ?? t.program ?? 0;
       const choice = settings[id] || {};
       const row = document.createElement('div');
       row.className = 'voice-grid voice-row';
-      const title = original ? t.name || '트랙 ' + (id + 1) : t.name;
-      const detail = original ? 'CH ' + number((t.channel ?? (isDrum ? 9 : id % 9)) + 1)
-        + (isDrum ? ' · 드럼' : '') + (t.changes ? ' · 악기 변경 있음' : '') : '';
+      const title = t.name || '트랙 ' + ((t.source ?? id) + 1);
+      const detail = tracked ? 'CH ' + number((t.channel ?? (isDrum ? 9 : id % 9)) + 1)
+        + (isDrum ? ' · 드럼' : '') + (t.changes && source?.program == null && choice.program == null ? ' · 악기 변경 있음' : '')
+        + (inherit && !source ? ' · 추가 파트' : '') : '';
       const heading = document.createElement('div');
       const name = document.createElement('b');
       name.textContent = title;
@@ -99,7 +95,7 @@
         row.append(container);
         return select;
       }
-      const patch = field('program', '악기', (original ? '원본' : '기본') + ' · ' + nameOf(program, isDrum));
+      const patch = field('program', '악기', (original ? '원본' : source ? '원곡' : '기본') + ' · ' + nameOf(program, isDrum));
       if (isDrum) {
         for (const [k, label] of Object.entries(JZ.DRUM_KITS)) patch.add(new Option(label + ' 키트', k));
       } else {
@@ -114,8 +110,8 @@
       }
       patch.value = choice.program ?? '';
       const p = choice.program ?? program;
-      const sound = key => JZ.bankLabel(key, p, isDrum, original, !original && p === 38 && choice.program == null);
-      const bank = field('set', '가상악기', '기본 · ' + sound(setKey));
+      const sound = key => JZ.bankLabel(key, p, isDrum, tracked, !tracked && p === 38 && choice.program == null);
+      const bank = field('set', '가상악기', (source?.set ? '원곡' : '기본') + ' · ' + sound(source?.set || setKey));
       const shown = new Set();
       for (const key of ['gs', 'musyng', 'detail', 'fluid', 'fatboy', 'studio', 'classic', 'light']) {
         const label = sound(key);

@@ -31,20 +31,23 @@
     voicesRevision: 0,
     composeOpts: null,
     playing: null, // 'arr' | 'original' | null
-    mode: 'band', // 'band' | 'piano'
+    mode: 'band',
     timeScale: 1,
     opts: { style: 'swing', genre: 'popballad', swing: 0.6, impro: 0.55, harmony: 'tension', form: 'solo', bass: 'auto', tempo: 120 },
   };
   const player = new JZ.Player();
   const mixer = JZ.createMixer($('mixer'), applyMutes);
-  $('mix-reset').onclick = () => mixer.set(JZ.defaultMix(), state.mode);
+  $('mix-reset').onclick = () => mixer.set(JZ.defaultMix(), state.arr);
   const roll = new JZ.Roll($('roll'), $('roll-canvas'), seek);
   const sheet = JZ.createSheet(seek);
   let chart = null, currentChord = null;
   let busy = null;
   let playRequest = 0;
   const pianoGenres = () => JZ.PIANO_GENRES || {};
-  const currentDef = () => (state.mode === 'piano' ? pianoGenres()[state.opts.genre] : JZ.STYLES[state.opts.style]);
+  const styleField = () => ({ original: 'originalStyle', orchestra: 'orchestraStyle', band: 'style', piano: 'genre' })[state.mode];
+  const styles = () => state.mode === 'piano' ? pianoGenres() : state.mode === 'band' ? JZ.STYLES : JZ.ENSEMBLE_STYLES;
+  const activeStyle = () => state.opts[styleField()] || 'plain';
+  const currentDef = () => styles()[activeStyle()];
   const fmtTime = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   const safeName = (s) => String(s).replace(/[\\/:*?"<>|]+/g, '_').trim() || 'musicgen';
   // 받침 유무에 따라 조사 고르기 (포근한 오후를, 노을빛 정류장을)
@@ -144,8 +147,12 @@
 
   // ---------- 곡 불러오기 ----------
 
-  function useSong(song, input, source, audio = null) {
+  function useSong(song, input, source, audio = null, savedMode = null) {
     stop();
+    const mode = savedMode || (source === 'midi' ? 'original' : state.midi ? 'band' : state.mode);
+    const changeMode = mode !== state.mode || source === 'midi' || savedMode;
+    if (!savedMode && source === 'midi') state.opts.originalStyle = 'plain';
+    if (state.midi || source === 'midi') mixer.set(JZ.defaultMix(), null);
     state.input = input;
     state.song = song;
     editor.reset();
@@ -165,6 +172,7 @@
     else state.composeOpts = null;
     updateComposerAction();
     updateSourceExport();
+    if (changeMode) setModeTab(mode, false);
     fitTempo();
     syncOutputs();
     readOpts();
@@ -368,39 +376,65 @@
 
   // ---------- 편곡 방식과 스타일 ----------
 
-  function setModeTab(mode) {
+  function setModeTab(mode, refresh = true) {
     if (mode === 'piano' && !JZ.arrangePiano) return;
     state.mode = mode;
     if (mode !== 'piano' && !$('piano-practice').hidden) $('to-settings').click();
     $('to-practice').hidden = $('export-score').hidden = mode !== 'piano';
-    mixer.draw(mode);
-    applyMutes();
+    $('voice-mode').value = mode;
     document.body.dataset.mode = mode;
     for (const t of document.querySelectorAll('.mode-tabs button')) t.setAttribute('aria-pressed', String(t.dataset.mode === mode));
-    $('styles-legend').textContent = mode === 'piano' ? '피아노 장르' : '편곡 스타일';
+    $('styles-legend').textContent = mode === 'piano' ? '피아노 장르' : '연주 스타일';
     $('form-solo-label').textContent = mode === 'piano' ? '테마 + 변주' : '테마 + 솔로';
-    for (const el of document.querySelectorAll('[data-band]')) el.textContent = el.dataset[mode];
+    for (const el of document.querySelectorAll('[data-band]')) el.textContent = mode === 'piano' ? el.dataset.piano : el.dataset.band;
     buildStylePicker();
-    applyLook();
+    applyLook(refresh);
   }
 
-  for (const t of document.querySelectorAll('.mode-tabs button')) {
-    t.addEventListener('click', () => {
-      if (t.dataset.mode === state.mode) return;
-      setModeTab(t.dataset.mode);
-      setStatus(t.dataset.mode === 'piano' ? `피아노 솔로 (${currentDef().name})로 편곡했습니다.` : `밴드 편곡 (${currentDef().name})으로 돌아왔습니다.`);
-    });
-    t.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const next = t.dataset.mode === 'band' ? $('tab-piano') : $('tab-band');
-      next.focus();
-      next.click();
-    });
+  function chooseMode(mode) {
+    if (mode !== state.mode) setModeTab(mode);
+    selectTarget('arr');
+    setStatus(JZ.MODES[mode] + ' 편곡을 선택했습니다.');
+  }
+
+  const modes = [...document.querySelectorAll('.mode-tabs button')].filter(t => t.dataset.mode !== 'piano' || JZ.arrangePiano);
+  for (const [index, t] of modes.entries()) {
+    const mode = t.dataset.mode;
+    $('voice-mode').add(new Option(JZ.MODES[mode], mode));
+    t.onclick = () => chooseMode(mode);
+    t.onkeydown = e => {
+      const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: modes.length - 1 }[e.key];
+      if (next == null) return;
+      e.preventDefault();
+      const button = modes[(next + modes.length) % modes.length];
+      button.focus();
+      button.click();
+    };
+  }
+  $('voice-mode').onchange = e => chooseMode(e.target.value);
+  $('ensemble-edit').onclick = () => {
+    selectTarget('arr');
+    $('to-sound').click();
+    $('to-voices').click();
+    $('voice-mode').focus();
+  };
+
+  function describeEnsemble() {
+    const { arr, mode, midi } = state;
+    const count = arr.tracks?.filter(t => t.count).length ?? (arr.piano ? 2 : 4);
+    const added = arr.tracks?.filter(t => t.count && t.source == null).map(t => t.name);
+    let detail;
+    if (mode === 'piano') detail = '선율과 반주를 피아노 양손으로 연주합니다.';
+    else if (mode === 'original') detail = midi ? '원곡의 채널과 파트별 악기 변경을 유지합니다.' : '원곡의 선율과 반주를 유지합니다.';
+    else if (midi) detail = added.length ? '원곡에 ' + added.join('·') + ' 파트를 더합니다.'
+      : mode === 'band' ? '원곡 악기로 재즈 리듬을 연주합니다.' : '빈 MIDI 채널이 없어 원곡 파트만 연주합니다.';
+    else detail = mode === 'orchestra' ? '바이올린 선율에 현악 합주, 첼로, 플루트, 호른과 하프가 어우러집니다.'
+      : '멜로디와 컴핑에 베이스와 드럼이 리듬을 더합니다.';
+    $('ensemble-help').textContent = count + '개 파트 · ' + detail;
   }
 
   function buildStylePicker() {
-    const defs = state.mode === 'piano' ? pianoGenres() : JZ.STYLES;
-    const cur = state.mode === 'piano' ? state.opts.genre : state.opts.style;
+    const defs = styles(), cur = activeStyle();
     const list = $('style-list');
     list.innerHTML = '';
     for (const [key, S] of Object.entries(defs)) {
@@ -413,10 +447,9 @@
       input.checked = key === cur;
       label.querySelector('.st-name').textContent = S.name;
       label.querySelector('.st-blurb').textContent = S.blurb;
-      label.querySelector('.st-tempo').textContent = `${S.tempo[0]}–${S.tempo[1]} BPM`;
+      label.querySelector('.st-tempo').textContent = key === 'plain' ? state.song.bpm + ' BPM' : `${S.tempo[0]}–${S.tempo[1]} BPM`;
       input.addEventListener('change', () => {
-        if (state.mode === 'piano') state.opts.genre = key;
-        else state.opts.style = key;
+        state.opts[styleField()] = key;
         applyLook();
         setStatus(`${S.name}${state.mode === 'piano' ? ' 피아노 솔로' : ' 스타일'}로 바꿨습니다.`);
       });
@@ -425,7 +458,7 @@
   }
 
   // 스타일을 바꾸면 화면 색, 템포·스윙·화성·구성 기본값이 그 스타일에 맞게 바뀐다
-  function applyLook() {
+  function applyLook(refresh = true) {
     const S = currentDef();
     if (!S) return;
     $('swing').value = Math.round((S.swing || 0) * 100);
@@ -443,7 +476,7 @@
     readOpts();
     roll.setPalette();
     eqUI.invalidate();
-    regenerate();
+    if (refresh) regenerate();
   }
 
   // 원곡 템포를 스타일에 맞춘다 (필요하면 박 단위를 2배·절반으로 바꿔 실제 빠르기는 유지)
@@ -513,9 +546,13 @@
     if (!state.song) return;
     const resumeAt = resume && state.playing === 'arr' ? player.position() : null;
     const song = JZ.rescale(state.song, state.timeScale);
-    const o = { ...state.opts, seed: state.seed };
+    const o = { ...state.opts, mode: state.mode, seed: state.seed };
+    if (state.mode !== 'piano') o.style = activeStyle();
     state.arr = state.mode === 'piano' ? JZ.arrangePiano(song, o) : JZ.arrange(song, o);
     syncVoices();
+    mixer.draw(state.arr);
+    applyMutes();
+    describeEnsemble();
     loopRange();
     currentChord = JZ.ARR.makeChordAt(state.arr.chords);
     roll.setData(state.arr, song);
@@ -660,7 +697,7 @@
   player.onEnd = () => setPlaying(null);
 
   function applyMutes() {
-    const muted = mixer.muted(state.mode);
+    const muted = mixer.muted();
     player.setMix(mixer.value, muted);
     return muted;
   }
@@ -670,7 +707,7 @@
     const original = originalMode();
     const bpm = original ? song.bpm : arr.bpm;
     const type = original ? (state.midi ? '원본 MIDI  ·  ' + state.input.tracks.length + '개 트랙' : '원곡')
-      : (state.mode === 'piano' ? '피아노 솔로' : '밴드 편곡') + '  ·  ' + currentDef().name;
+      : JZ.MODES[state.mode] + '  ·  ' + currentDef().name;
     $('mini-info').textContent = $('brand').textContent = type;
     $('track-info').textContent = [JZ.keyName(song.key), arr.meter + '/4', bpm + ' BPM'].join('   ·   ');
     duration = original ? (state.audio?.duration || state.midi?.total || JZ.endOf(song.original) * 60 / bpm) : arr.total * 60 / bpm;
@@ -729,7 +766,8 @@
 
   function syncVoices() {
     state.voicesRevision++;
-    state.arr.voices = state.voices[state.mode];
+    if (state.arr.ensemble) JZ.syncEnsemble(state.arr, state.voices);
+    else state.arr.voices = state.voices[state.mode];
     if (state.midi) {
       state.midi.voices = state.voices.source;
       state.midi.setKey = state.voices.sourceSet;
@@ -738,7 +776,7 @@
 
   function drawSound() {
     const source = midiMode();
-    const key = source ? state.voices.sourceSet : player.setKey;
+    const key = source ? state.voices.sourceSet : state.arr.setKey || player.setKey;
     $('sound-target').hidden = !state.midi;
     $('sound-original').setAttribute('aria-pressed', source);
     $('sound-arranged').setAttribute('aria-pressed', !source);
@@ -761,6 +799,7 @@
 
   function selectSoundSet(key, announce) {
     if (announce && midiMode()) state.voices.sourceSet = key;
+    else if (announce && state.midi && state.arr.ensemble) state.voices.ensembleSet = key;
     else {
       player.setSoundSet(key);
       store.set('soundset', key);
@@ -836,8 +875,7 @@
       state.song = null;
       state.opts = { ...data.opts };
       state.composeOpts = data.composeOpts;
-      setModeTab(data.mode);
-      useSong(data.song, data.input, data.source, data.audio);
+      useSong(data.song, data.input, data.source, data.audio, data.mode);
       state.audioFile = data.audioFile;
       state.midiFile = data.midiFile;
       state.voices = data.voices;
@@ -861,7 +899,7 @@
       $('loop-start').value = data.loop.from;
       $('loop-end').value = data.loop.to;
       roll.showOriginal = $('show-original').checked = data.outline;
-      mixer.set(data.mix, state.mode);
+      mixer.set(data.mix, null);
       selectSoundSet(data.setKey, false);
       setEQ(data.eq);
       markDemo(null);
@@ -873,7 +911,7 @@
   }
 
   function fileBase() {
-    return safeName(`${state.arr.name}_${currentDef().name}`);
+    return safeName(`${state.arr.name}_${JZ.MODES[state.mode]}_${currentDef().name}`);
   }
 
   function download(blob, name) {
@@ -1032,7 +1070,11 @@
     readOpts();
     regenerate();
   });
-  $('parts').addEventListener('change', applyMutes);
+  // 편곡을 변경한 뒤 재생·저장은 방금 편집한 버전을 가리킨다.
+  $('view-arrange').addEventListener('change', () => selectTarget('arr'));
+  $('view-arrange').addEventListener('input', e => {
+    if (e.target.type === 'range') selectTarget('arr');
+  });
   $('show-original').addEventListener('change', (e) => {
     roll.showOriginal = e.target.checked;
     roll.draw();
@@ -1063,6 +1105,7 @@
     if (!state.song) return;
     state.seed += 1;
     regenerate();
+    selectTarget('arr');
     setStatus(`변주 ${state.seed}번을 만들었습니다.`);
   });
 

@@ -353,7 +353,7 @@
   function arrange(song, opts) {
     const o = { ...DEFAULTS, mode: song.midiTracks ? 'original' : 'band', ...opts };
     o.tracked = !!song.midiTracks || o.mode !== 'band';
-    const S = JZ.STYLES[o.style] || JZ.STYLES.swing;
+    const S = JZ.ENSEMBLE_STYLES[o.style] || JZ.STYLES.swing;
     const P = JZ.STYLE_PATTERNS;
     const rng = makeRng((o.seed * 7919 + 13) >>> 0);
     const meter = song.meter, N = song.bars;

@@ -234,14 +234,21 @@
         <h2>편곡</h2>
         <button type="button" class="ghost" id="reroll"><svg class="icon" aria-hidden="true"><use href="#i-dice"/></svg>새 변주 만들기</button>
       </div>
+      <section class="ensemble-picker" aria-labelledby="ensemble-title">
+        <h3 id="ensemble-title">악기 구성</h3>
+        <div class="mode-tabs" role="group" aria-labelledby="ensemble-title">
+          <button type="button" id="tab-original" data-mode="original" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>원곡 스타일</button>
+          <button type="button" id="tab-band" data-mode="band" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#mood-jazzy"/></svg>재즈 스타일</button>
+          <button type="button" id="tab-orchestra" data-mode="orchestra" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#mood-calm"/></svg>오케스트라</button>
+          <button type="button" id="tab-piano" data-mode="piano" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-roll"/></svg>피아노 솔로</button>
+        </div>
+        <p id="ensemble-help" aria-live="polite"></p>
+        <button type="button" id="ensemble-edit" class="ghost small">악기 설정 <svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+      </section>
       <div class="columns">
         <div id="view-styles" class="panel" aria-label="스타일">
-          <div class="mode-tabs" role="group" aria-label="편곡 방식">
-            <button type="button" id="tab-band" data-mode="band" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>밴드 편곡</button>
-            <button type="button" id="tab-piano" data-mode="piano" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-roll"/></svg>피아노 솔로</button>
-          </div>
           <fieldset class="styles">
-            <legend id="styles-legend" class="sr-only">편곡 스타일</legend>
+            <legend id="styles-legend">연주 스타일</legend>
             <div class="style-list" id="style-list"></div>
           </fieldset>
         </div>
@@ -396,7 +403,7 @@
         <section id="view-voices" class="subpage" role="tabpanel" aria-labelledby="to-voices">
           <div class="voice-tools">
             <h3 id="voice-title"></h3>
-            <button type="button" id="voice-copy" class="ghost small" hidden>원본 악기 가져오기</button>
+            <select id="voice-mode" aria-label="편곡 악기 구성"></select>
             <button type="button" id="voice-reset" class="ghost small">초기화</button>
           </div>
           <div class="voice-grid voice-head" aria-hidden="true"><span id="voice-part">파트</span><span>악기</span><span>가상악기</span></div>
@@ -407,10 +414,6 @@
           <p class="section-sub" id="mix-source-hint" hidden>파트 믹서는 편곡에 적용됩니다. 위에서 ‘편곡’을 선택해 들어 보세요.</p>
           <fieldset class="control parts" id="parts">
             <legend>들을 파트</legend>
-            <label class="part-melody"><input type="checkbox" value="melody" checked><span data-band="멜로디" data-piano="오른손">멜로디</span></label>
-            <label class="part-comp"><input type="checkbox" value="comp" checked><span data-band="컴핑" data-piano="왼손">컴핑</span></label>
-            <label class="part-bass band-only"><input type="checkbox" value="bass" checked><span>베이스</span></label>
-            <label class="part-drums band-only"><input type="checkbox" value="drums" checked><span>드럼</span></label>
           </fieldset>
           <div id="mixer"></div>
           <button class="ghost small" id="mix-reset" type="button">믹서 초기화</button>

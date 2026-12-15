@@ -19,11 +19,16 @@
 
   function validateVoices(voices, tracks) {
     check(has(JZ.SOUND_SETS, voices.sourceSet));
-    for (const [scope, keys] of [['piano', ['melody', 'comp']], ['band', Object.keys(JZ.defaultMix())], ['source', null]]) {
+    if (voices.ensembleSet != null) check(has(JZ.SOUND_SETS, voices.ensembleSet));
+    voices.ensemble ??= {};
+    const ensemble = new Set(['line0', 'line1', 'violin', 'strings', 'cello', 'flute', 'horn', 'harp',
+      'comp', 'bass', 'drums', ...tracks.map((_, i) => 'track' + i)]);
+    for (const [scope, keys] of [['piano', new Set(['melody', 'comp'])], ['band', new Set(Object.keys(JZ.defaultMix()))],
+      ['source', null], ['ensemble', ensemble]]) {
       const settings = voices[scope];
       check(settings && typeof settings === 'object' && !Array.isArray(settings));
       for (const [key, choice] of Object.entries(settings)) {
-        check(keys ? keys.includes(key) : String(+key) === key && integer(+key, 0, tracks.length - 1));
+        check(keys ? keys.has(key) : String(+key) === key && integer(+key, 0, tracks.length - 1));
         check(choice && typeof choice === 'object' && !Array.isArray(choice));
         if (choice.program != null) check(integer(choice.program, 0, 127));
         if (choice.set != null) check(has(JZ.SOUND_SETS, choice.set));
@@ -37,6 +42,8 @@
       check(integer(n.pitch, 0, 127) && between(n.vel, 0, 1) && between(n.start, 0, max)
         && between(n.dur, 0.000001, max) && integer(n.track, 0, 65535));
       if (n.timingOffset != null) check(between(n.timingOffset, -1, 1));
+      if (n.program != null) check(integer(n.program, 0, 127));
+      if (n.bank != null) check(integer(n.bank, 0, 16383));
     }
   }
 
@@ -47,6 +54,10 @@
     validateNotes(song.original, length);
     check(Array.isArray(song.accomp) && integer(song.key.tonic, 0, 11) && ['major', 'minor'].includes(song.key.mode));
     if (song.accomp.length) validateNotes(song.accomp, length);
+    if (song.backing != null) {
+      check(Array.isArray(song.backing));
+      if (song.backing.length) validateNotes(song.backing, length);
+    }
     check(Array.isArray(song.melodyTracks) && song.melodyTracks.every(id => integer(id, 0, 65535)));
     check(Array.isArray(song.trackRanking) && song.trackRanking.every(t => integer(t.id, 0, 65535)));
     let end = 0;
@@ -79,8 +90,11 @@
       data.input = JZ.importMidi(new Uint8Array(await data.midiFile.arrayBuffer()), data.input.name);
     } else data.midiFile = null;
     const { source, input, opts, eq, mix, mode, seed, setKey, track } = data;
-    check(['composed', 'audio', 'midi', 'demo'].includes(source) && ['band', 'piano'].includes(mode));
+    check(['composed', 'audio', 'midi', 'demo'].includes(source) && has(JZ.MODES, mode));
     check(has(JZ.STYLES, opts.style) && has(JZ.PIANO_GENRES, opts.genre) && has(JZ.SOUND_SETS, setKey));
+    for (const key of ['originalStyle', 'orchestraStyle']) {
+      if (opts[key] != null) check(has(JZ.ENSEMBLE_STYLES, opts[key]));
+    }
     check(integer(seed, 1, 1e9) && between(opts.impro, 0, 1) && between(opts.swing, 0, 1)
       && integer(opts.tempo, 50, 270) && ['basic', 'tension', 'reharm'].includes(opts.harmony)
       && ['head', 'solo'].includes(opts.form) && ['auto', 'two', 'walk'].includes(opts.bass));
@@ -95,7 +109,9 @@
       check(between(b.freq, 20, 20000) && between(b.gain, -15, 15) && between(b.q, 0.3, 8));
       return { ...JZ.EQ_DEFAULT_BANDS[i], freq: b.freq, gain: b.gain, q: b.q };
     });
-    for (const key of Object.keys(JZ.defaultMix())) {
+    const defaults = JZ.defaultMix();
+    for (const key of Object.keys({ ...defaults, ...mix })) {
+      check(has(defaults, key) || /^ch([0-9]|1[0-5])$/.test(key));
       const m = mix[key];
       check(between(m.db, -36, 12) && between(m.pan, -100, 100) && between(m.reverb, 0, 200)
         && typeof m.solo === 'boolean' && typeof m.on === 'boolean');
@@ -114,7 +130,6 @@
         for (const t of input.tracks) {
           check(t && (t.channel == null || integer(t.channel, 0, 15)) && (t.program == null || integer(t.program, 0, 127)));
         }
-        check(input.notes.every(n => n.program == null || integer(n.program, 0, 127)));
         for (const t of input.tempos || []) check(between(t.beat, 0, 1e8) && between(t.bpm, 1, 6e7));
         for (const c of input.controls || []) {
           check(between(c.beat, 0, 1e8) && integer(c.channel, 0, 15));
@@ -132,6 +147,13 @@
     data.voices ??= JZ.defaultVoices();
     validateVoices(data.voices, source === 'midi' ? input.tracks : []);
     validateSong(data.song);
+    if (source === 'midi') {
+      data.song.midiTracks = input.tracks;
+      check(data.song.melodyTracks.every(i => i < input.tracks.length));
+      for (const line of [data.song.melody, data.song.accomp, data.song.backing || []]) {
+        check(line.every(n => n.program == null || n.track < input.tracks.length));
+      }
+    }
     data.audio = data.audioFile = null;
     if (source === 'audio') {
       check(file.size > offset);
