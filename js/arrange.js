@@ -87,7 +87,6 @@
     const blueTargets = key.mode === 'major' ? [mod12(key.tonic + 4), mod12(key.tonic + 7)] : [mod12(key.tonic + 7)];
     const pcs = orn.penta ? range.penta : null;
     const au = orn.antUnit;
-    const emit = (n) => out.push({ part: 'melody', ...n });
     const lastOut = () => out[out.length - 1];
     const freeBefore = (t) => {
       const prev = lastOut();
@@ -102,6 +101,10 @@
     };
 
     for (let i = 0; i < src.length; i++) {
+      // 당겨 치거나 앞꾸밈을 붙여도 해당 원음의 트랙과 악기로 연주한다.
+      const { track, program, bank } = mel[i];
+      const source = opts.tracked ? { track, program, bank } : null;
+      const emit = note => out.push({ part: 'melody', ...source, ...note });
       const n = { ...src[i] };
       const next = src[i + 1];
       const pos = (((n.start - offset) % range.meter) + range.meter) % range.meter; // 마디 안 위치
@@ -143,7 +146,7 @@
         const fillEnd = orn.fillUnit < 0.5 ? Math.max(fillStart + 0.5, next.start - rng.pick([0.5, 1, 1.5])) : next.start;
         emit({ ...n, dur: (orn.fillUnit < 0.5 ? fillEnd : fillStart) - n.start });
         const fill = line(orn.fillUnit < 0.5 ? fillEnd : fillStart, next.start, n.pitch, next.pitch, chordAt, range, rng, n.vel - 0.06, orn.fillUnit, pcs);
-        for (const f of fill) out.push(f);
+        for (const f of fill) emit(f);
       } else if (isInt(n.start) && Math.abs(n.dur - 1) < EPS && rng.chance(orn.turn * level)) {
         // 셋잇단 턴
         const up = scaleStep(n.pitch, 1, ch);
@@ -158,7 +161,7 @@
           const fe = Math.min(next.start - 0.5, fs + 2);
           if (fe - fs >= 1) {
             const fill = line(fs, fe, n.pitch, next.pitch, chordAt, range, rng, n.vel - 0.14, orn.fillUnit, pcs);
-            for (const f of fill) out.push(f);
+            for (const f of fill) emit(f);
           }
         }
       }
@@ -348,7 +351,8 @@
   const BASS_RANGE = { upright: [31, 52], electric: [28, 46], sub: [28, 43] };
 
   function arrange(song, opts) {
-    const o = { ...DEFAULTS, ...opts };
+    const o = { ...DEFAULTS, mode: song.midiTracks ? 'original' : 'band', ...opts };
+    o.tracked = !!song.midiTracks || o.mode !== 'band';
     const S = JZ.STYLES[o.style] || JZ.STYLES.swing;
     const P = JZ.STYLE_PATTERNS;
     const rng = makeRng((o.seed * 7919 + 13) >>> 0);
@@ -360,7 +364,7 @@
     // 멜로디가 너무 낮으면 한 옥타브 올려 반주와 겹치지 않게
     const pitches = song.melody.map((n) => n.pitch).sort((a, b) => a - b);
     const median = pitches.length ? pitches[pitches.length >> 1] : 72;
-    const shift = median < 62 ? 12 : median > 86 ? -12 : 0;
+    const shift = song.midiTracks || o.mode === 'original' ? 0 : median < 62 ? 12 : median > 86 ? -12 : 0;
     const melLo = (pitches[0] ?? 60) + shift, melHi = (pitches[pitches.length - 1] ?? 79) + shift;
     const range = { lo: clamp(melLo - 3, 58, 74), hi: 0, meter };
     range.hi = clamp(melHi + 5, range.lo + 15, 91);
@@ -378,14 +382,15 @@
       cursor += bars * meter;
     };
 
-    if (S.intro === 'vamp') {
+    // 원곡 편성은 원곡의 첫 마디부터 시작한다.
+    if (o.mode !== 'original' && S.intro === 'vamp') {
       // 그루브 스타일: 곡 첫 부분 코드를 반복하며 들어간다
       const ib = meter === 4 ? 2 : 4;
       const vamp = headChords
         .filter((c) => c.start < ib * meter - EPS)
         .map((c) => ({ ...c, dur: Math.min(c.dur, ib * meter - c.start), added: false }));
       addSection('인트로', 'intro', vamp, ib);
-    } else {
+    } else if (o.mode !== 'original') {
       const intro = introChords(song.key, meter, level);
       addSection('인트로', 'intro', intro.chords, intro.bars);
     }
@@ -438,39 +443,46 @@
     sections.push({ name: '엔딩', kind: 'ending', start: Math.floor(finalHit / meter) * meter, bars: 1 });
     if (lastMel) lastMel.dur = Math.max(lastMel.dur, total - lastMel.start - 0.4);
 
-    // 반주
-    const floorByBeat = [];
-    for (const n of melody) {
-      for (let b = Math.floor(n.start); b < Math.ceil(n.start + n.dur); b++) floorByBeat[b] = Math.min(floorByBeat[b] ?? 999, n.pitch);
-    }
-    const floorIn = (t0, t1) => {
-      let f = 999;
-      for (let b = Math.floor(t0); b < Math.ceil(t1); b++) f = Math.min(f, floorByBeat[b] ?? 999);
-      return f;
-    };
-    const feelAt = (t) => {
-      if (S.bass === 'walk' || o.bass === 'walk') return 'walk';
-      if (o.bass === 'two') return 'two';
-      const k = sectionAt(t).kind;
-      if (k === 'intro') return 'two';
-      if (k === 'head') return o.form === 'solo' ? 'two' : 'walk';
-      return 'walk';
-    };
     const playSections = sections.filter((s) => s.kind !== 'ending');
-    const comp = comping(timeline, chordAt, sectionAt, meter, floorIn, finalHit, total, rng, P.COMP[S.comp]);
-    const bass = S.bass === 'jazz' || S.bass === 'walk'
-      ? bassLine(timeline, meter, feelAt, finalHit, total, rng)
-      : grooveBass(timeline, meter, P.BASS[S.bass], chordAt, finalHit, total, rng, BASS_RANGE[S.sound.bass] || BASS_RANGE.upright);
-    const drums = S.drums === 'swing'
-      ? drumPart(meter, playSections, sectionAt, finalHit, total, rng, S.busy || 1)
-      : grooveDrums(meter, P.DRUMS[S.drums], playSections, sectionAt, finalHit, total, rng);
+    function rhythmSection() {
+      // 반주
+      const floorByBeat = [];
+      for (const n of melody) {
+        for (let b = Math.floor(n.start); b < Math.ceil(n.start + n.dur); b++) floorByBeat[b] = Math.min(floorByBeat[b] ?? 999, n.pitch);
+      }
+      const floorIn = (t0, t1) => {
+        let f = 999;
+        for (let b = Math.floor(t0); b < Math.ceil(t1); b++) f = Math.min(f, floorByBeat[b] ?? 999);
+        return f;
+      };
+      const feelAt = (t) => {
+        if (S.bass === 'walk' || o.bass === 'walk') return 'walk';
+        if (o.bass === 'two') return 'two';
+        const k = sectionAt(t).kind;
+        if (k === 'intro') return 'two';
+        if (k === 'head') return o.form === 'solo' ? 'two' : 'walk';
+        return 'walk';
+      };
+      const comp = comping(timeline, chordAt, sectionAt, meter, floorIn, finalHit, total, rng, P.COMP[S.comp]);
+      const bass = S.bass === 'jazz' || S.bass === 'walk'
+        ? bassLine(timeline, meter, feelAt, finalHit, total, rng)
+        : grooveBass(timeline, meter, P.BASS[S.bass], chordAt, finalHit, total, rng, BASS_RANGE[S.sound.bass] || BASS_RANGE.upright);
+      const drums = S.drums === 'swing'
+        ? drumPart(meter, playSections, sectionAt, finalHit, total, rng, S.busy || 1)
+        : grooveDrums(meter, P.DRUMS[S.drums], playSections, sectionAt, finalHit, total, rng);
+      return [...thinComp(comp, meter, finalHit, o), ...bass, ...drums];
+    }
+    const rhythm = o.mode === 'band' ? rhythmSection() : [];
 
     // 8분 스윙은 템포가 빠를수록 얕아진다
     const r = 0.5 + clamp(o.swing, 0, 1) * 0.25;
     const ratio = S.feel === 0.5 ? 0.5 + (r - 0.5) * clamp((280 - bpm) / 160, 0.35, 1) : r;
     // 리드시트에는 스윙과 미세 타이밍을 입히기 전 선율을 기록한다.
     const score = { total, notes: melody.map(({ part, pitch, start, dur }) => ({ part, pitch, start, dur })) };
-    const notes = applyFeel([...melody, ...thinComp(comp, meter, finalHit, o), ...bass, ...drums], ratio, rng, S.feel, o).sort((a, b) => a.start - b.start);
+    const parts = o.tracked
+      ? JZ.ARR.ensemble(song, o, { melody, rhythm, playSections, outOffset, timeline, chordAt, sound: S.sound })
+      : { notes: [...melody, ...rhythm] };
+    const notes = applyFeel(parts.notes, ratio, rng, S.feel, o).sort((a, b) => a.start - b.start);
     // 지속음과 연주 타이밍 보정까지 반영한 하나의 끝점을 화면·재생·저장이 공유한다.
     for (const n of notes) total = Math.max(total, n.start + n.dur);
     lastChord.dur = total - lastChord.start;
@@ -480,7 +492,8 @@
       style: o.style,
       score,
       sound: S.sound,
-      fx: S.fx || null,
+      fx: o.mode === 'band' ? S.fx || null : null,
+      ...(parts.tracks && { tracks: parts.tracks, ensemble: o.mode }),
       bpm,
       meter,
       total,

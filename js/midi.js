@@ -28,6 +28,7 @@
     if (!ppq) throw new Error('박자 단위로 저장된 MIDI 파일을 선택해 주세요. SMPTE 시간 코드는 지원하지 않습니다.');
     const tracks = [], byPart = new Map(), controls = [], tempos = [], timeSignatures = [];
     const programs = new Uint8Array(16), held = new Map();
+    const pendingBank = new Uint16Array(16), banks = new Uint16Array(16);
     file.tracks.forEach((track, index) => {
       const title = trackName(track);
       for (const { type, channel } of track) {
@@ -51,8 +52,11 @@
           break;
         case 'programChange':
           programs[channel] = e.programNumber;
+          banks[channel] = pendingBank[channel];
           break;
         case 'controller':
+          if (e.controllerType === 0) pendingBank[channel] = e.value * 128 + pendingBank[channel] % 128;
+          if (e.controllerType === 32) pendingBank[channel] = (pendingBank[channel] & ~127) + e.value;
           controls.push({ beat, channel, cc: e.controllerType, value: e.value });
           break;
         case 'pitchBend':
@@ -63,6 +67,7 @@
           const program = programs[channel];
           tr.instrument ??= { number: program };
           const note = { midi: noteNumber, ticks, durationTicks: 1, velocity: e.velocity / 127, program };
+          if (banks[channel]) note.bank = banks[channel];
           tr.notes.push(note);
           if (!held.has(key)) held.set(key, []);
           held.get(key).push(note);

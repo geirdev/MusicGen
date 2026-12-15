@@ -37,7 +37,7 @@
         instrument: isDrum ? 'Drums' : JZ.GM_NAMES[program] || '' });
       for (const n of tr.notes) {
         notes.push({ pitch: n.midi, start: n.ticks / ppq, dur: Math.max(1, n.durationTicks) / ppq,
-          vel: n.velocity, track: ti, program: n.program ?? program });
+          vel: n.velocity, track: ti, program: n.program ?? program, ...(n.bank && { bank: n.bank }) });
       }
     });
     const tempos = midi.header.tempos.map(t => ({ beat: t.ticks / ppq, bpm: t.bpm }));
@@ -374,17 +374,19 @@
   // opts.melodyTrack: 멜로디로 쓸 트랙 번호 (없으면 자동)
   function analyze(input, opts = {}) {
     const meter = mainMeter(input);
-    // 타악기를 원본 연주에는 남기되 조성과 화음, 멜로디 추정에는 넣지 않는다.
-    let notes = input.notes.filter(n => !input.tracks?.[n.track]?.isDrum && n.pitch >= 21 && n.pitch <= 108);
+    // 드럼과 피아노 음역 밖의 음도 편곡의 마디 이동을 따라가되 화성 분석에는 쓰지 않는다.
+    const midi = !!input.tempos;
+    const all = quantize(normalizeBars(input.notes, input.timeSigs, meter));
+    const pitched = n => !input.tracks?.[n.track]?.isDrum && n.pitch >= 21 && n.pitch <= 108;
+    let notes = all.filter(pitched);
     if (!notes.length) throw new Error('이 MIDI 파일에는 연주할 음표가 없습니다. 드럼만 있는 파일인지 확인해 보세요.');
-    notes = quantize(normalizeBars(notes, input.timeSigs, meter));
-
-    // 앞쪽의 빈 마디는 잘라낸다
-    const first = notes.reduce((t, n) => Math.min(t, n.start), Infinity);
+    // 드럼으로만 시작하거나 끝나는 마디도 빈 마디가 아니다.
+    const events = midi ? all : notes;
+    const first = events.reduce((t, n) => Math.min(t, n.start), Infinity);
     const shift = Math.floor(first / meter) * meter;
-    if (shift > 0) notes = notes.map((n) => ({ ...n, start: n.start - shift }));
+    if (shift > 0) for (const n of events) n.start -= shift;
 
-    const end = JZ.endOf(notes);
+    const end = JZ.endOf(events);
     const bars = Math.max(1, Math.ceil((end - 0.05) / meter));
     if (!Number.isFinite(bars) || bars > 4096) throw new Error('곡이 너무 깁니다. 4,096마디 이하로 나눠 주세요.');
     const { melody, accomp, used, ranking } = splitMelody(notes, input.tracks || [], meter, bars, opts.melodyTrack);
@@ -401,6 +403,7 @@
       melody: melody.sort((a, b) => a.start - b.start),
       accomp,
       original: notes,
+      ...(midi ? { midiTracks: input.tracks, backing: all.filter(n => !pitched(n)) } : {}),
       chords,
       melodyTracks: used,
       trackRanking: ranking.map((r) => ({ ...input.tracks?.[r.id], id: r.id, score: r.score, count: r.count })),
@@ -425,6 +428,7 @@
       melody: song.melody.map(sc),
       accomp: song.accomp.map(sc),
       original: song.original.map(sc),
+      ...(song.backing && { backing: song.backing.map(sc) }),
       chords,
       timeScale: factor,
     };

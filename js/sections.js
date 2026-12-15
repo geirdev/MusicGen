@@ -55,7 +55,7 @@
   // 섹션의 음표, 코드, 사용자가 고정한 코드 번호가 함께 이동한다.
   function assemble(song, pieces) {
     const { meter } = song;
-    const structure = [], melody = [], accomp = [], chords = [], overrides = {};
+    const structure = [], melody = [], accomp = [], backing = [], chords = [], overrides = {};
     let bars = 0;
     for (const { source, section } of pieces) {
       const at = bars * meter, from = section.start, to = from + section.bars * meter;
@@ -63,6 +63,7 @@
       for (const [key, target] of [['melody', melody], ['accomp', accomp], ['chords', chords]]) {
         for (const item of clip(source[key], from, to, at)) target.push(item);
       }
+      if (source.backing) for (const item of clip(source.backing, from, to, at)) backing.push(item);
       for (let i = 0; i < section.bars; i++) {
         const group = source.overrides?.[from / meter + i];
         if (group) overrides[bars + i] = group;
@@ -72,6 +73,7 @@
     if (!melody.length) throw new Error('멜로디가 있는 구간을 하나 이상 남겨 주세요.');
     if (bars > 4096) throw new Error('4,096마디까지 편집할 수 있습니다.');
     const result = update(song, { structure, melody, accomp, chords, overrides, bars });
+    if (song.backing) result.backing = backing;
     if (song.composed) result.composed = { ...song.composed, sections: structure, form: structure.map(s => s.name).join('') };
     return result;
   }
