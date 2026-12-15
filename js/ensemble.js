@@ -50,6 +50,26 @@
     return nearestChordTone(n.pitch, after, n.pitch - 5, n.pitch + 5);
   }
 
+  // 원래 악기로 역할을 찾은 다음, 같은 자리에 재즈 연주자를 배치한다.
+  // 스타일이나 변주 번호를 참조하지 않아 리듬을 바꿔도 편성은 같다.
+  function jazzProgram(t, index, section, line, programs) {
+    const p = t.program;
+    if (t.part === 'melody') {
+      // 한 트랙에 선율과 화음이 함께 있으면 여러 음을 낼 수 있는 악기를 쓴다.
+      if (line?.length && chordPlayer(p)) return p === 26 ? 0 : 26;
+      return p >= 64 && p <= 67 ? 56 : programs.melody; // 색소폰 선율은 트럼펫으로
+    }
+    if (t.part !== 'comp' || section.get('comp') === index) return programs[t.part];
+    // 두 번째 반주, 패드와 대선율도 독립된 파트로 남긴다.
+    if (p >= 24 && p <= 31) return 26; // 재즈 기타
+    if (p < 8) return 4; // 일렉트릭 피아노
+    if (p >= 16 && p <= 20) return 16; // 오르간
+    if (chordLayer(p) || (p >= 8 && p <= 15)) return 11; // 비브라폰
+    if (p >= 56 && p <= 63) return p === 57 || p === 58 ? 57 : 56;
+    const pitch = line?.length ? line.reduce((sum, n) => sum + n.pitch, 0) / line.length : 60;
+    return pitch < 55 ? 57 : pitch < 68 ? 65 : 71; // 트롬본, 알토 색소폰, 클라리넷
+  }
+
   function planEnsemble(song, mode) {
     const tracks = sourceTracks(song, mode);
     const channels = new Set(tracks.map(t => t.channel));
@@ -84,10 +104,17 @@
       let i = candidates.find(i => tracks[i].part === part && (part !== 'comp' || chordPlayer(tracks[i].program)));
       // 건반과 기타가 없으면 하프·현악 합주·패드가 화음 리듬을 받는다.
       if (i == null && part === 'comp') i = candidates.find(i => tracks[i].part === part && chordLayer(tracks[i].program));
-      if (i == null && mode === 'band') i = add(part, name, part, part === 'drums' ? 32 : programs[part]);
+      if (i == null && mode === 'band') i = add(part, name, part, programs[part]);
       // 원곡의 한 트랙에 양손이 함께 들어 있다면 같은 건반으로 반주한다.
       if (i == null && part === 'comp' && activity(lead) && chordPlayer(tracks[lead].program)) i = lead;
       if (i != null) section.set(part, i);
+    }
+    if (mode === 'band') {
+      tracks.forEach((t, i) => {
+        t.program = jazzProgram(t, i, section, accompaniment.get(i), programs);
+        t.instrument = t.isDrum ? 'Drums' : JZ.GM_NAMES[t.program];
+        t.changes = false;
+      });
     }
     const canOrchestrate = mode === 'orchestra' && channels.size - Number(channels.has(9)) < 15;
     return { tracks, lead, accompaniment, section, add, canOrchestrate };
@@ -99,14 +126,21 @@
     const sectionAt = makeChordAt(playSections);
     const offset = s => s.kind === 'headout' ? outOffset : 0;
     const sourceBeat = (s, t) => Math.max(0, t - s.start + offset(s));
-    // 새로 쓴 연주도 원곡의 해당 지점에서 쓰던 악기로 연주한다.
+    // 재즈 편성에서는 원본 프로그램 변경과 뱅크가 새 악기를 덮지 않도록 한다.
+    const jazz = opts.mode === 'band';
     const voices = tracks.map(() => []);
-    for (const line of [song.original, song.backing || []]) {
-      for (const n of line) if (n.program != null) voices[n.track]?.push(n);
+    if (!jazz) {
+      for (const line of [song.original, song.backing || []]) {
+        for (const n of line) if (n.program != null) voices[n.track]?.push(n);
+      }
     }
     const patches = voices.map(events => events.length ? makeChordAt(events.sort((a, b) => a.start - b.start)) : null);
     function play(n, track, s) {
       const t = tracks[track];
+      if (jazz) {
+        notes.push({ ...n, track, program: t.program, bank: 0 });
+        return;
+      }
       const preset = n.program == null ? patches[track]?.(sourceBeat(s, n.start)) : null;
       notes.push({ ...n, track, program: n.program ?? preset?.program ?? t.program, bank: n.bank ?? preset?.bank });
     }

@@ -68,7 +68,7 @@ test('preserved MIDI parts and edited percussion survive a project reload', asyn
   };
   state.opts.orchestraStyle = 'plain';
   state.mix.ch4 = { ...state.mix.bass, db: -4 };
-  state.voices.ensemble.track1 = { program: 34, set: 'gs' };
+  state.voices.ensemble.track1 = { program: 34, jazzProgram: 43, set: 'gs' };
   state.voices.ensemble.flute = { program: 72 };
   const restored = await JZ.readProject(JZ.packProject(state, bytes));
   assert.deepEqual(restored.song.backing, state.song.backing);
@@ -77,6 +77,8 @@ test('preserved MIDI parts and edited percussion survive a project reload', asyn
   for (const corrupt of [
     s => { s.mix.ch16 = s.mix.ch4; },
     s => { s.voices.ensemble.track999 = { program: 3 }; },
+    s => { s.voices.ensemble.track1.jazzProgram = 128; },
+    s => { s.voices.ensemble.flute.jazzProgram = 24; },
     s => { s.voices.ensembleSet = 'bad'; },
     s => { s.song.backing[0].track = 10; },
     s => { s.song.melody[0].program = 200; },

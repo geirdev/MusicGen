@@ -45,21 +45,30 @@
     0: '스탠더드 1', 1: '스탠더드 2', 2: '스탠더드 3', 8: '룸', 16: '파워',
     24: '일렉트로닉', 25: '808 / 909', 26: '댄스', 32: '재즈', 40: '브러시', 48: '오케스트라', 56: '효과음', 127: 'CM-64',
   };
-  const GM_PROGRAM = { piano: 0, rhodes: 4, clav: 7, nylon: 24, steel: 25, clean: 27, upright: 32, electric: 33, sub: 38 };
-  const aliases = Object.fromEntries(Object.entries(GM_PROGRAM).map(([k, v]) => [v, k]));
+  const synthPrograms = { piano: 0, rhodes: 4, clav: 7, nylon: 24, steel: 25, clean: 27, upright: 32, electric: 33, sub: 38 };
+  const GM_PROGRAM = { ...synthPrograms, tenor: 66 };
+  const aliases = Object.fromEntries(Object.entries(synthPrograms).map(([k, v]) => [v, k]));
   const studioDrums = { 35: 'kick', 36: 'kick', 37: 'rim', 38: 'snare', 40: 'snare', 42: 'hat',
     44: 'hat', 46: 'ohat', 49: 'crash', 51: 'ride', 57: 'crash', 59: 'ride' };
   const channels = { melody: 0, comp: 1, bass: 2, drums: 9 };
-  const BAND_SOUND = Object.freeze({ lead: 'piano', comp: 'piano', bass: 'upright' });
+  const BAND_SOUND = Object.freeze({ lead: 'tenor', comp: 'piano', bass: 'upright', drums: 32 });
   const defaultVoices = () => ({ band: {}, piano: {}, source: {}, ensemble: {}, sourceSet: 'gs' });
 
-  // 매번 원곡 설정을 참조한다. 편곡에서 직접 선택한 항목만 원곡 설정보다 우선한다.
+  // 원곡과 재즈가 공유하는 트랙은 프로그램을 따로 기억하고, 가상악기는 같이 쓴다.
+  const programKey = (arr, track) => arr.ensemble === 'band' && track.source != null ? 'jazzProgram' : 'program';
+
   function syncEnsemble(arr, voices) {
     const midi = arr.tracks.some(t => t.source != null);
     if (midi) arr.setKey = voices.ensembleSet || voices.sourceSet;
-    arr.voices = arr.tracks.map(t => ({
-      ...(t.source != null && voices.source[t.source]), ...voices.ensemble[t.id],
-    }));
+    arr.voices = arr.tracks.map(t => {
+      const key = programKey(arr, t);
+      const source = voices.source[t.source];
+      const choice = voices.ensemble[t.id];
+      return {
+        program: choice?.[key] ?? (key === 'program' ? source?.program : undefined),
+        set: choice?.set ?? source?.set,
+      };
+    });
   }
 
   function trackPatch(arr, n) {
@@ -74,9 +83,9 @@
   const extraParts = ['line0', 'line1', 'violin', 'strings', 'cello', 'flute', 'horn', 'harp', 'comp', 'bass', 'drums'];
 
   function partPrograms(arr) {
-    const s = arr.sound || BAND_SOUND;
+    const s = arr.sound || { lead: 'piano', comp: 'piano', bass: 'upright' };
     return arr.piano ? { melody: 0, comp: 0 }
-      : { melody: GM_PROGRAM[s.lead], comp: GM_PROGRAM[s.comp], bass: GM_PROGRAM[s.bass], drums: 0 };
+      : { melody: GM_PROGRAM[s.lead], comp: GM_PROGRAM[s.comp], bass: GM_PROGRAM[s.bass], drums: s.drums ?? 0 };
   }
 
   // 메뉴에 표시한 음원과 재생기가 쓰는 음원이 같아야 한다.
@@ -131,5 +140,5 @@
   }
 
   Object.assign(JZ, { GM_NAMES, GM_FILES, GM_GROUPS, GM_PROGRAM, DRUM_KITS, BAND_SOUND, defaultVoices, partPrograms,
-    bankLabel, assignVoices, syncEnsemble, trackPatch, mixKey, extraParts });
+    bankLabel, assignVoices, syncEnsemble, programKey, trackPatch, mixKey, extraParts });
 })(typeof window !== 'undefined' ? window : globalThis);

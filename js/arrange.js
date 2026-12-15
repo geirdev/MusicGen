@@ -478,7 +478,9 @@
         : grooveDrums(meter, P.DRUMS[S.drums], playSections, sectionAt, finalHit, total, rng);
       return [...thinComp(comp, meter, finalHit, o), ...bass, ...drums];
     }
-    const rhythm = style !== 'plain' || mode === 'band' ? rhythmSection() : [];
+    // 기본 연주에서 빈자리가 없으면 음표와 미세 타이밍은 그대로 두고 악기만 교체한다.
+    const fillParts = mode === 'band' && (!players || players.tracks.some(t => t.source == null));
+    const rhythm = style !== 'plain' || fillParts ? rhythmSection() : [];
 
     // 8분 스윙은 템포가 빠를수록 얕아진다
     const r = 0.5 + clamp(o.swing, 0, 1) * 0.25;

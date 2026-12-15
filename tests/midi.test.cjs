@@ -62,7 +62,11 @@ test('arranged parts and piano hands export selected programs, regardless of lib
   const input = new Midi(JZ.exportMidi(band));
   assert.deepEqual(input.tracks.map(t => t.instrument.number), [56, 40, 32, 32]);
   assert.equal(input.tracks[3].channel, 9);
-  assert.equal(JZ.arrange(song).sound.lead, 'piano');
+  const defaults = JZ.arrange(song);
+  assert.equal(defaults.sound.lead, 'tenor');
+  const notes = new JZ.Player()._events(defaults);
+  assert.ok(notes.filter(n => n.part === 'melody').every(n => n.voice.bank === 'gs' && n.voice.program === 66));
+  assert.ok(notes.filter(n => n.part === 'comp').every(n => n.sample?.voice === 'c5'));
   const piano = { ...JZ.arrangePiano(song, { pedal: true }), voices };
   const dual = new Midi(JZ.exportMidi(piano));
   assert.deepEqual(dual.tracks.map(t => [t.channel, t.instrument.number]), [[0, 56], [1, 40]]);

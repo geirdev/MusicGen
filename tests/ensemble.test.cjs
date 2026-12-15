@@ -21,22 +21,30 @@ function layeredSong() {
   return JZ.importMidi(Uint8Array.from(MidiFile.writeMidi(file)), 'Layers');
 }
 const identity = t => [t.name, t.channel, t.program, !!t.isDrum];
+const partIdentity = t => [t.name, t.channel, !!t.isDrum];
 const programs = (arr, track) => [...new Set(arr.notes.filter(n => n.track === track).map(n => n.program))];
 
-test('every non-piano arrangement retains the full source ensemble and changing patches', () => {
+test('each ensemble keeps all parts, with fixed jazz patches only in the band', () => {
   const input = layeredSong();
   const song = JZ.analyze(input);
   const saved = structuredClone(song);
   for (const mode of ['original', 'band', 'orchestra']) {
     for (const style of Object.keys(JZ.STYLES)) {
       const a = JZ.arrange(song, { mode, style, form: 'solo', density: 0, seed: 281 });
-      assert.deepEqual(a.tracks.slice(0, input.tracks.length).map(identity), input.tracks.map(identity));
+      const compare = mode === 'band' ? partIdentity : identity;
+      assert.deepEqual(a.tracks.slice(0, input.tracks.length).map(compare), input.tracks.map(compare));
+      if (mode === 'band') {
+        assert.deepEqual(a.tracks.map(t => t.program), [56, 32, 32, 11, 0, 4, 71, 32]);
+        assert.ok(a.tracks.every(t => !t.changes));
+        assert.ok(a.notes.every(n => !n.bank && n.program === a.tracks[n.track].program));
+      } else {
+        assert.ok(a.notes.filter(n => n.track === 3).every(n => n.bank === 1024));
+      }
       if (mode === 'original') assert.equal(a.tracks.length, input.tracks.length);
       for (const [i, tr] of a.tracks.entries()) {
         assert.ok(tr.count, mode + ' lost track ' + i);
-        if (i < input.tracks.length) assert.deepEqual(programs(a, i), i ? [tr.program] : [65, 40]);
+        if (i < input.tracks.length) assert.deepEqual(programs(a, i), i || mode === 'band' ? [tr.program] : [65, 40]);
       }
-      assert.ok(a.notes.filter(n => n.track === 3).every(n => n.bank === 1024));
       assert.ok(a.notes.every(n => n.start >= 0 && n.dur > 0 && n.start + n.dur <= a.total));
       assert.ok(a.notes.some(n => n.track === 7 && n.pitch === 49 && n.part === 'drums'));
     }
@@ -194,7 +202,8 @@ test('the same 15 MIDI parts play the groove through the theme, reprise and endi
     const line = notes => notes.map(n => [n.start, n.dur, n.pitch]);
     for (const mode of ['original', 'band', 'orchestra']) {
       const a = JZ.arrange(song, { ...opts, mode });
-      assert.deepEqual(a.tracks.slice(0, 15).map(identity), input.tracks.map(identity));
+      const compare = mode === 'band' ? partIdentity : identity;
+      assert.deepEqual(a.tracks.slice(0, 15).map(compare), input.tracks.map(compare));
       assert.equal(a.tracks.length, mode === 'orchestra' ? 16 : 15);
       assert.ok(a.tracks.every(t => t.count));
       for (const [track, part] of [[1, 'comp'], [2, 'bass'], [3, 'drums']]) {
@@ -260,7 +269,7 @@ test('supplementary instruments stay fixed across styles and a lone melody has n
     assert.equal(solo.tracks.length, 1);
     assert.equal(solo.headStart, 0);
     const band = JZ.arrange(s, { mode: 'band', style });
-    assert.deepEqual(band.tracks.map(t => t.program), [66, 0, 32, 32]);
+    assert.deepEqual(band.tracks.map(t => t.program), [56, 0, 32, 32]);
     assert.ok(band.tracks.every(t => t.count));
   }
 });
@@ -281,4 +290,69 @@ test('instrumentation does not select the default style and a pad can carry the 
   assert.deepEqual(a.tracks.map(identity), input.tracks.map(identity));
   const attacks = a.notes.filter(n => n.track === 1 && n.start >= a.headStart && n.start < a.headStart + 4);
   assert.deepEqual([...new Set(attacks.map(n => n.start - a.headStart))], [0.5, 1.5, 2.5, 3.5]);
+});
+
+test('a complete MIDI rhythm section changes instruments only, for every style and the entire piece', () => {
+  const src = JZ.importMidi(blue, 'Blue Hour');
+  const song = JZ.analyze(src);
+  const player = new JZ.Player();
+  const performance = a => a.notes.map(n => [n.track, n.pitch, n.start, n.dur, n.vel]);
+  for (const style of Object.keys(JZ.ENSEMBLE_STYLES)) {
+    const opts = { style, tempo: 87, swing: 0.37, form: 'solo', seed: 17 };
+    const original = JZ.arrange(song, { ...opts, mode: 'original' });
+    const band = JZ.arrange(song, { ...opts, mode: 'band' });
+    assert.equal(band.style, style);
+    assert.deepEqual(performance(band), performance(original));
+    assert.deepEqual(band.controls, original.controls);
+    assert.deepEqual(band.tracks.map(partIdentity), src.tracks.map(partIdentity));
+    const expected = [56, 0, 32, 32];
+    assert.deepEqual(band.tracks.map(t => t.program), expected);
+    const notes = player._events(band);
+    const file = JZ.importMidi(JZ.exportMidi(band), 'Jazz');
+    assert.deepEqual(file.tracks.map(partIdentity), src.tracks.map(partIdentity));
+    assert.ok(file.notes.every(n => n.program === expected[n.track] && !n.bank));
+    assert.ok(notes.every(n => n.voice.program === expected[n.track] && !n.voice.midiBank));
+    assert.deepEqual(programs(original, 0), [66, 59]);
+  }
+});
+
+test('jazz and source instruments are independent while sound libraries follow the track', () => {
+  const song = JZ.analyze(JZ.importMidi(blue, 'Blue Hour'));
+  const voices = JZ.defaultVoices();
+  voices.source[0] = { program: 73, set: 'fluid' };
+  voices.ensemble.track1 = { program: 27, set: 'gs' };
+  const check = (mode, expected) => {
+    const a = JZ.arrange(song, { mode, style: 'rnb' });
+    JZ.syncEnsemble(a, voices);
+    const notes = new JZ.Player()._events(a);
+    const file = JZ.importMidi(JZ.exportMidi(a), 'Export');
+    for (const [i, program] of expected.entries()) {
+      assert.ok(notes.filter(n => n.track === i).every(n => n.voice.program === program && n.voice.key === (i ? 'gs' : 'fluid')));
+      assert.deepEqual(programs(file, i), [program]);
+    }
+  };
+  check('original', [73, 27]);
+  check('band', [56, 0]);
+  voices.ensemble.track0 = { jazzProgram: 65 };
+  voices.ensemble.track1.jazzProgram = 0;
+  check('band', [65, 0]);
+  check('orchestra', [73, 27]);
+  check('original', [73, 27]);
+  delete voices.source[0].program;
+  const a = JZ.arrange(song, { mode: 'original' });
+  JZ.syncEnsemble(a, voices);
+  assert.deepEqual(programs(JZ.importMidi(JZ.exportMidi(a), 'Restored'), 0), [66, 59]);
+});
+
+test('one-track piano and shared-channel MIDI keep their parts in jazz playback and export', () => {
+  for (const name of ['twinkle_piano_one_track', 'greensleeves']) {
+    const bytes = require('node:fs').readFileSync(require.resolve('../samples/' + name + '.mid'));
+    const src = JZ.importMidi(bytes, name);
+    const a = JZ.arrange(JZ.analyze(src), { mode: 'band', style: 'rnb', humanize: 0 });
+    const file = JZ.importMidi(JZ.exportMidi(a), 'Jazz');
+    assert.deepEqual(file.tracks.slice(0, src.tracks.length).map(partIdentity), src.tracks.map(partIdentity));
+    const expected = [src.tracks.length === 1 ? 26 : 66, 0, 32, 32];
+    assert.deepEqual(file.tracks.map(t => t.program), expected);
+    assert.ok(file.notes.every(n => n.program === expected[n.track]));
+  }
 });

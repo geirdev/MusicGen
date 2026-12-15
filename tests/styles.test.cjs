@@ -9,7 +9,7 @@ test('pop rock and reggae change the rhythm without picking another instrument',
   for (const [style, program] of [['poprock', 25], ['reggae', 27]]) {
     const a = JZ.arrange(s, { style, form: 'head', swing: 0 });
     const defaults = new Midi(JZ.exportMidi(a));
-    assert.deepEqual(defaults.tracks.map(t => t.instrument.number), [0, 0, 32, 0]);
+    assert.deepEqual(defaults.tracks.map(t => t.instrument.number), [66, 0, 32, 32]);
     a.voices = { comp: { program } };
     const m = new Midi(JZ.exportMidi(a));
     assert.equal(m.tracks.find(t => t.name === 'Comping').instrument.number, program);

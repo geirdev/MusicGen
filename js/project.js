@@ -30,6 +30,9 @@
         check(keys ? keys.has(key) : String(+key) === key && integer(+key, 0, tracks.length - 1));
         check(choice && typeof choice === 'object' && !Array.isArray(choice));
         if (choice.program != null) check(integer(choice.program, 0, 127));
+        if (choice.jazzProgram != null) {
+          check(scope === 'ensemble' && key.startsWith('track') && integer(choice.jazzProgram, 0, 127));
+        }
         if (choice.set != null) check(has(JZ.SOUND_SETS, choice.set));
       }
     }
