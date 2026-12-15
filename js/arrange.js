@@ -353,10 +353,10 @@
 
   function arrange(song, opts) {
     const mode = opts?.mode || (song.midiTracks ? 'original' : 'band');
-    if (mode === 'piano') return JZ.arrangePiano(song, opts);
-    const style = opts?.style ?? (mode === 'band' ? 'swing' : 'plain');
+    const style = opts?.style ?? (song.midiTracks ? 'plain' : DEFAULTS.style);
+    if (mode === 'piano') return JZ.arrangePiano(song, { ...opts, style });
     const S = JZ.ENSEMBLE_STYLES[style] || JZ.STYLES.swing;
-    const o = { ...DEFAULTS, mode, style, swing: S.swing, form: S.form, harmony: S.harmony, ...opts };
+    const o = { ...DEFAULTS, swing: S.swing, form: S.form, harmony: S.harmony, ...opts, mode, style };
     o.tracked = !!song.midiTracks || o.mode !== 'band';
     const players = o.tracked ? JZ.ARR.planEnsemble(song, mode) : null;
     const P = JZ.STYLE_PATTERNS;

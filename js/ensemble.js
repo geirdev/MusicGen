@@ -6,6 +6,7 @@
   const bassTrack = t => (t.program >= 32 && t.program <= 39) || t.program === 43 || /\bbass\b|베이스/i.test(t.name);
   const leadOf = song => song.melodyTracks[0] ?? song.melody[0].track;
   const chordPlayer = p => p < 8 || (p >= 16 && p < 21) || (p >= 24 && p < 32);
+  const chordLayer = p => p === 46 || (p >= 48 && p <= 54) || (p >= 88 && p <= 95);
 
   // 한 채널에 킥·스네어·심벌을 트랙별로 나눈 MIDI도 각 트랙에 새 패턴을 배분한다.
   const drumFamily = { 35: 36, 37: 38, 40: 38, 44: 42, 46: 42, 57: 49, 59: 51 };
@@ -81,6 +82,8 @@
     const programs = JZ.partPrograms({ sound: JZ.BAND_SOUND });
     for (const [part, name] of [['comp', '컴핑'], ['bass', '베이스'], ['drums', '드럼']]) {
       let i = candidates.find(i => tracks[i].part === part && (part !== 'comp' || chordPlayer(tracks[i].program)));
+      // 건반과 기타가 없으면 하프·현악 합주·패드가 화음 리듬을 받는다.
+      if (i == null && part === 'comp') i = candidates.find(i => tracks[i].part === part && chordLayer(tracks[i].program));
       if (i == null && mode === 'band') i = add(part, name, part, part === 'drums' ? 32 : programs[part]);
       // 원곡의 한 트랙에 양손이 함께 들어 있다면 같은 건반으로 반주한다.
       if (i == null && part === 'comp' && activity(lead) && chordPlayer(tracks[lead].program)) i = lead;

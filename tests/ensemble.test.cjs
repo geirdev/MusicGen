@@ -264,3 +264,21 @@ test('supplementary instruments stay fixed across styles and a lone melody has n
     assert.ok(band.tracks.every(t => t.count));
   }
 });
+
+test('instrumentation does not select the default style and a pad can carry the groove without a keyboard', () => {
+  const input = JZ.importMidi(blue, 'Strings');
+  input.tracks = input.tracks.slice(0, 2);
+  input.tracks[1] = { ...input.tracks[1], name: 'Strings', program: 48 };
+  input.notes = input.notes.filter(n => n.track < 2);
+  for (const n of input.notes) if (n.track === 1) n.program = 48;
+  const song = JZ.analyze(input, { melodyTrack: 0 });
+  const demo = JZ.analyze(JZ.demoInput('fly'));
+  for (const mode of Object.keys(JZ.MODES)) {
+    assert.equal(JZ.arrange(song, { mode }).style, 'plain');
+    assert.equal(JZ.arrange(demo, { mode }).style, 'swing');
+  }
+  const a = JZ.arrange(song, { mode: 'original', style: 'reggae', humanize: 0, swing: 0 });
+  assert.deepEqual(a.tracks.map(identity), input.tracks.map(identity));
+  const attacks = a.notes.filter(n => n.track === 1 && n.start >= a.headStart && n.start < a.headStart + 4);
+  assert.deepEqual([...new Set(attacks.map(n => n.start - a.headStart))], [0.5, 1.5, 2.5, 3.5]);
+});

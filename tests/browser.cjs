@@ -372,6 +372,11 @@ test(engine + ' MIDI original, per-track voices, arranged parts, project recover
   assert.equal(await selected('track0-program'), '48');
   assert.equal(await selected('track0-set'), 'gs');
   assert.equal(await page.evaluate(() => MusicGen.state.arr.setKey), 'studio');
+  for (const mode of ['piano', 'band', 'orchestra', 'original']) {
+    await set('mode', mode);
+    assert.equal(await page.evaluate(() => MusicGen.state.arr.setKey), 'studio');
+  }
+  assert.equal(await selected('track0-set'), 'gs');
   assert.deepEqual(read(await save('midi')), [[2, 48], [4, 33], [9, 32]]);
   await click('voice-reset');
   assert.equal(await page.evaluate(() => MusicGen.state.arr.setKey), 'gs');
@@ -404,33 +409,41 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
     assert.deepEqual([...new Set(input.notes.filter(n => !n.track).map(n => n.program))], [66, 59]);
     assert.deepEqual(input.tracks.slice(0, 4).map(t => t.name), ['Melody', 'Chords', 'Bass', 'Drums']);
   }
+  const style = () => page.inputValue('#style-list input:checked');
+  async function checkGroove(arranged) {
+    assert.equal(await style(), 'rnb');
+    assert.equal(await page.evaluate(() => MusicGen.state.arr.style), 'rnb');
+    const starts = await page.evaluate(() => {
+      const { arr } = MusicGen.state;
+      return arr.sections.filter(s => s.kind !== 'ending').map(s => s.start);
+    });
+    assert.equal(starts.length, 4);
+    for (const start of starts) {
+      // All R&B kick patterns anticipate beat four. The source instead plays straight beats one and three.
+      const kicks = arranged.notes.filter(n => n.track === 3 && n.pitch === 36).map(n => n.start - start);
+      assert.ok(kicks.some(t => Math.abs(t - 2.5) < 0.05), 'missing R&B kick at ' + start);
+      assert.ok(!kicks.some(t => Math.abs(t - 2) < 0.05), 'source beat doubled at ' + start);
+    }
+  }
   await click('tab-piano');
   await click('open-library');
   await click('midi-example');
   await page.waitForSelector('#sound-original[aria-pressed=true]');
   await click('to-arrange');
   assert.equal(await page.getAttribute('#tab-original', 'aria-pressed'), 'true');
+  assert.equal(await style(), 'plain');
   await page.click('#style-list label:has([value=bossa])');
   assert.equal(await page.getAttribute('#original', 'aria-pressed'), 'false');
   await click('reroll');
   checkOriginal(await current());
   await click('tab-band');
+  assert.equal(await style(), 'bossa');
   checkOriginal(await current());
   await page.click('#style-list label:has([value=rnb])');
   assert.match(await page.innerText('#ensemble-help'), /R&B/);
   const arranged = await current();
   checkOriginal(arranged);
-  const starts = await page.evaluate(() => {
-    const { arr } = MusicGen.state;
-    return arr.sections.filter(s => s.kind !== 'ending').map(s => s.start);
-  });
-  assert.equal(starts.length, 4);
-  for (const start of starts) {
-    // All R&B kick patterns anticipate beat four. The source instead plays straight beats one and three.
-    const kicks = arranged.notes.filter(n => n.track === 3 && n.pitch === 36).map(n => n.start - start);
-    assert.ok(kicks.some(t => Math.abs(t - 2.5) < 0.05), 'missing R&B kick at ' + start);
-    assert.ok(!kicks.some(t => Math.abs(t - 2) < 0.05), 'source beat doubled at ' + start);
-  }
+  await checkGroove(arranged);
   await page.focus('#tab-band');
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.getAttribute('#tab-orchestra', 'aria-pressed'), 'true');
@@ -439,6 +452,7 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
   assert.equal(await page.inputValue('#voice-mode'), 'orchestra');
   const orchestra = await current();
   checkOriginal(orchestra);
+  await checkGroove(orchestra);
   assert.deepEqual(orchestra.tracks.slice(4).map(t => t.program), [48, 42, 73, 60, 46]);
   await page.selectOption('#voice-flute-program', '68');
   await click('to-mix');
@@ -457,11 +471,15 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
   const project = await save('project');
   await click('to-voices');
   await page.selectOption('#voice-mode', 'piano');
+  assert.equal(await style(), 'rnb');
+  assert.equal(await page.evaluate(() => MusicGen.state.arr.genre), 'rnb');
   assert.equal(await count(), 2);
   assert.deepEqual((await current()).tracks.map(t => t.program), [0, 0]);
   await page.selectOption('#voice-mode', 'original');
   assert.equal(await count(), 4);
-  checkOriginal(await current());
+  const original = await current();
+  checkOriginal(original);
+  await checkGroove(original);
   await page.locator('#file').setInputFiles({ name: 'saved.musicgen', mimeType: 'application/octet-stream', buffer: project });
   await page.waitForSelector('#voice-flute-program');
   assert.equal(await page.inputValue('#voice-flute-program'), '68');
@@ -470,6 +488,7 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
   await click('to-mix');
   await click('mix-reset');
   checkOriginal(await current());
+  await checkGroove(await current());
   for (const width of [320, 390, 720, 1024]) {
     await page.setViewportSize({ width, height: 850 });
     for (const target of ['to-arrange', 'ensemble-edit', 'to-mix']) {
@@ -477,5 +496,74 @@ test(engine + ' instrumentation choices retain the imported arrangement through 
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), target + ' at ' + width);
     }
   }
+  assert.deepEqual(errors, []);
+});
+
+test(engine + ' style and instrument choices remain independent across tabs, playback and a project reload', async t => {
+  const { page, errors, save } = await openPage(t, '#arrange');
+  const click = id => page.click('#' + id);
+  const style = key => page.click('#style-list label:has([value=' + key + '])');
+  const controls = () => page.evaluate(() => {
+    const { opts, arr, timeScale } = MusicGen.state;
+    const selected = name => document.querySelector('input[name=' + name + ']:checked').value;
+    return {
+      style: selected('style'), playingStyle: arr.style, tempo: arr.bpm, swing: opts.swing, timeScale,
+      harmony: selected('harmony'), form: selected('form'), seed: MusicGen.state.seed,
+      choices: [...document.querySelectorAll('#style-list input')].map(r => r.value),
+    };
+  });
+  await style('rnb');
+  await page.fill('#tempo', '87');
+  await page.fill('#swing', '37');
+  await page.click('#harmony label:has([value=reharm])');
+  await page.click('#form label:has([value=head])');
+  const saved = await controls();
+  assert.deepEqual([saved.style, saved.tempo, saved.swing, saved.harmony, saved.form], ['rnb', 87, 0.37, 'reharm', 'head']);
+  assert.equal(saved.timeScale, 0.5);
+  assert.equal(saved.choices.length, 10);
+  for (const mode of ['original', 'orchestra', 'piano']) {
+    await click('tab-' + mode);
+    assert.deepEqual(await controls(), saved);
+    assert.equal(await page.inputValue('#voice-mode'), mode);
+    assert.equal(await page.innerText('#active-style'), 'R&B');
+  }
+  await click('to-practice');
+  await page.selectOption('#piano-technique', 'newage');
+  await page.selectOption('#difficulty', 'intermediate');
+  assert.deepEqual(await controls(), saved);
+  const project = await save('project');
+  await click('ensemble-edit');
+  for (const mode of ['original', 'orchestra', 'band']) {
+    await page.selectOption('#voice-mode', mode);
+    assert.deepEqual(await controls(), saved);
+    assert.equal(await page.getAttribute('#tab-' + mode, 'aria-pressed'), 'true');
+  }
+  await page.selectOption('#voice-comp-program', '27');
+  await page.selectOption('#voice-comp-set', 'gs');
+  await click('to-arrange');
+  for (const key of ['reggae', 'bossa', 'funk']) {
+    await style(key);
+    const a = await page.evaluate(() => {
+      const { state, player } = MusicGen;
+      const n = player._events(state.arr).find(n => n.part === 'comp');
+      return [state.mode, state.arr.style, n.voice.program, n.voice.key, JZ.partPrograms(state.arr).bass];
+    });
+    assert.deepEqual(a, ['band', key, 27, 'gs', 32]);
+  }
+  const track = new Midi(await save('midi')).tracks.find(t => t.name === 'Comping');
+  assert.equal(track.instrument.number, 27);
+  await page.locator('#file').setInputFiles({ name: 'hands.musicgen', mimeType: 'application/octet-stream', buffer: project });
+  await page.waitForFunction(() => MusicGen.state.arr.piano && !document.querySelector('dialog[open]'));
+  assert.deepEqual(await controls(), saved);
+  assert.equal(await page.inputValue('#piano-technique'), 'newage');
+  assert.equal(await page.inputValue('#difficulty'), 'intermediate');
+  await click('original');
+  await page.waitForFunction(() => MusicGen.state.playing === 'original');
+  await style('rnb');
+  await page.waitForFunction(() => MusicGen.state.playing === 'arr');
+  assert.deepEqual(await controls(), saved);
+  await click('stop');
+  await click('tab-original');
+  assert.deepEqual(await controls(), saved);
   assert.deepEqual(errors, []);
 });
