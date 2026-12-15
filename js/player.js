@@ -224,14 +224,17 @@
     g.crackle = new Tone.Noise('pink');
     g.crackle.connect(new Tone.Filter({ type: 'bandpass', frequency: 3500, Q: 0.5 }).connect(g.bus(-44, 0, 'drums')));
 
-    // role:src 열쇠로 악기를 한 번만 만든다
-    g.inst = (role, src) => {
-      const key = role + ':' + src;
+    g.channels = JZ.gm.sampleChannels(g.glue);
+    // 원곡에서 같은 악기를 쓰는 트랙도 채널별 음량과 패닝을 독립적으로 처리한다.
+    g.inst = (n, role, src) => {
+      const channel = role === 'original' && n.track != null ? n.voice.channel : null;
+      const key = role + ':' + src + (channel == null ? '' : ':' + channel);
       if (g.insts[key]) return g.insts[key];
       const [db, send] = levelFor(role === 'original' ? 'lead' : role, src);
       const part = { lead: 'melody', comp: 'comp', lh: 'comp', bass: 'bass', drum: 'drums' }[role];
       // 기존 세트의 레벨은 중앙의 모노 패닝에서 빠지던 3 dB를 반영해 보정한다.
-      const out = g.bus(db - (part && !src.startsWith('studio/') ? 3 : 0), send, part);
+      const out = channel == null ? g.bus(db - (part && !src.startsWith('studio/') ? 3 : 0), send, part)
+        : new Tone.Volume(db).connect(g.channels.get(channel).input);
       let inst;
       const map = player.bankMaps[src];
       if (src.startsWith('studio/')) {
@@ -268,7 +271,7 @@
 
     // 오프라인 렌더에서는 렌더 도중에 노드를 만들 수 없어서 쓸 악기를 미리 만든다
     g.prime = notes => {
-      for (const n of notes) g.inst(...g.resolve(n));
+      for (const n of notes) g.inst(n, ...g.resolve(n));
     };
 
     // 한 목소리 악기(모노 신스·잡음)는 같은 시각에 두 번 시작할 수 없어서 겹치면 몇 ms 미룬다
@@ -277,7 +280,7 @@
     g.trigger = (n, time, dur, elapsed) => {
       if (n.voice.bank === 'gs') return g.gs.postMessage(JZ.gm.noteEvents(n, time, dur));
       const [role, src] = g.resolve(n);
-      const inst = g.inst(role, src);
+      const inst = g.inst(n, role, src);
       if (src.startsWith('studio/')) return inst.trigger(n, time, dur, elapsed);
       const v = n.vel;
       if (MONO.has(src)) {
@@ -368,6 +371,7 @@
         notes = notes.filter(n => n.voice.bank !== 'gs');
       }
       g.prime(notes);
+      for (const c of arr.controls || []) g.channels.control(c, c.time);
       await g.ready;
       const step = typeof audio.suspend === 'function' ? 5 : duration;
       const batches = Array.from({ length: Math.ceil(duration / step) }, () => []);
@@ -488,6 +492,7 @@
       for (const { voice } of notes) {
         if (voice.bank && !this.bankMaps[voice.bank] && this.bankMaps.gs) voice.bank = 'gs';
       }
+      if (arr.controls) JZ.gm.sustainSamples(notes, arr.controls, arr.total);
       return notes;
     }
 
@@ -551,10 +556,17 @@
         T.loop = true;
       }
       const notes = this._readyEvents(arr);
-      if (arr.controls && notes.some(n => n.voice.bank === 'gs')) {
+      if (arr.controls) {
+        const gs = notes.some(n => n.voice.bank === 'gs');
+        for (const n of notes) {
+          if (n.voice.bank !== 'gs') this.g.channels.get(n.voice.channel);
+        }
         for (const c of arr.controls) {
           const at = Math.max(0, c.time - fromBeat * this.spb);
-          T.schedule(time => this.g.gs.postMessage([{ ...c, time }]), at);
+          T.schedule(time => {
+            if (gs) this.g.gs.postMessage([{ ...c, time }]);
+            this.g.channels.control(c, time);
+          }, at);
         }
       }
       for (const n of notes) {
@@ -611,6 +623,7 @@
       }
       if (!this.g) return;
       this.g.gs?.postMessage('stop');
+      this.g.channels?.reset();
       for (const inst of Object.values(this.g.insts)) {
         if (inst.releaseAll) inst.releaseAll();
         else if (inst instanceof Tone.MonoSynth) inst.triggerRelease();

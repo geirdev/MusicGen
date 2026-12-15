@@ -340,7 +340,7 @@ test(engine + ' MIDI original, per-track voices, arranged parts, project recover
   await set('2-program', '40');
   assert.deepEqual(read(await save('midi')), [[2, 56], [4, 32], [9, 40]]);
   await click('play');
-  await page.waitForFunction(() => MusicGen.state.playing === 'original' && MusicGen.player.g.insts['original:studio/bass']);
+  await page.waitForFunction(() => MusicGen.state.playing === 'original' && MusicGen.player.g.insts['original:studio/bass:4']);
   await click('sound-arranged');
   await page.waitForFunction(() => MusicGen.state.playing === 'arr');
   await click('stop');

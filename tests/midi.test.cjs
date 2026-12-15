@@ -68,3 +68,15 @@ test('arranged parts and piano hands export selected programs, regardless of lib
   assert.deepEqual(dual.tracks.map(t => [t.channel, t.instrument.number]), [[0, 56], [1, 40]]);
   assert.ok(dual.tracks.every(t => t.controlChanges[64]?.length));
 });
+
+test('sampled piano follows channel sustain until the next attack or pedal up, without changing MIDI', () => {
+  const a = {
+    tracks: [{ channel: 3, program: 0 }], setKey: 'studio', total: 4,
+    notes: [0, 1, 3].map(start => ({ part: 'original', start, dur: 0.5, pitch: 60, vel: 0.7, track: 0 })),
+    controls: [{ channel: 3, cc: 64, value: 127, time: 0.1 }, { channel: 3, cc: 64, value: 0, time: 2.75 }],
+  };
+  const p = new JZ.Player();
+  assert.deepEqual(p._readyEvents(a).map(n => n.dur), [1, 1.75, 0.5]);
+  assert.deepEqual(p._readyEvents({ ...a, setKey: 'gs' }).map(n => n.dur), [0.5, 0.5, 0.5]);
+  assert.deepEqual(a.notes.map(n => n.dur), [0.5, 0.5, 0.5]);
+});
