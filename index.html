@@ -237,16 +237,19 @@
       <section class="ensemble-picker" aria-labelledby="ensemble-title">
         <h3 id="ensemble-title">악기 구성</h3>
         <div class="mode-tabs" role="group" aria-labelledby="ensemble-title">
-          <button type="button" id="tab-original" data-mode="original" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>원곡 스타일</button>
-          <button type="button" id="tab-band" data-mode="band" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#mood-jazzy"/></svg>재즈 스타일</button>
+          <button type="button" id="tab-original" data-mode="original" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg>원곡 악기</button>
+          <button type="button" id="tab-band" data-mode="band" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#mood-jazzy"/></svg>재즈 밴드</button>
           <button type="button" id="tab-orchestra" data-mode="orchestra" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#mood-calm"/></svg>오케스트라</button>
           <button type="button" id="tab-piano" data-mode="piano" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-roll"/></svg>피아노 솔로</button>
         </div>
-        <p id="ensemble-help" aria-live="polite"></p>
+        <p id="ensemble-help" aria-live="polite">
+          <span>연주 스타일 <strong id="active-style"></strong></span>
+          <span id="ensemble-detail"></span>
+        </p>
         <button type="button" id="ensemble-edit" class="ghost small">악기 설정 <svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
       </section>
       <div class="columns">
-        <div id="view-styles" class="panel" aria-label="스타일">
+        <div id="view-styles" class="panel" aria-label="연주 스타일">
           <fieldset class="styles">
             <legend id="styles-legend">연주 스타일</legend>
             <div class="style-list" id="style-list"></div>
@@ -254,10 +257,10 @@
         </div>
         <div class="panel">
           <div class="subnav" role="tablist" aria-label="편곡 설정">
-            <button type="button" id="to-styles" role="tab" aria-controls="view-styles" aria-selected="false" tabindex="-1" hidden>스타일</button>
+            <button type="button" id="to-styles" role="tab" aria-controls="view-styles" aria-selected="false" tabindex="-1" hidden>연주 스타일</button>
             <button type="button" id="to-settings" role="tab" aria-controls="view-settings" aria-selected="true" tabindex="0">기본 설정</button>
             <button type="button" id="to-feel" role="tab" aria-controls="view-feel" aria-selected="false" tabindex="-1">연주 표현</button>
-            <button type="button" id="to-practice" role="tab" aria-controls="piano-practice" aria-selected="false" tabindex="-1" hidden>난이도</button>
+            <button type="button" id="to-practice" role="tab" aria-controls="piano-practice" aria-selected="false" tabindex="-1" hidden>피아노</button>
           </div>
           <section id="view-settings" class="controls" role="tabpanel" aria-labelledby="to-settings">
             <div class="control">
@@ -293,6 +296,10 @@
             </fieldset>
           </section>
           <section class="control" id="piano-practice" role="tabpanel" aria-labelledby="to-practice" hidden>
+              <label for="piano-technique" class="lbl">피아노 주법</label>
+              <select id="piano-technique">
+                <option value="auto">자동 · 연주 스타일에 맞춤</option>
+              </select>
               <label for="difficulty" class="lbl">연주 난이도</label>
               <select id="difficulty">
                 <option value="beginner">초급 · 한 손에 한 음</option>

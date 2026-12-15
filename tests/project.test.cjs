@@ -108,3 +108,61 @@ test('older four-part MIDI assignments move to the matching source tracks', asyn
   const old = await JZ.readProject(JZ.packProject({ ...data, input: oldInput }));
   assert.deepEqual(JZ.arrange(old.song).tracks.map(t => t.program), [65, 33, 32]);
 });
+
+test('old projects use the audible style only, with piano technique and instrument choices kept separately', async () => {
+  for (const [mode, genre, style, pianoTechnique] of [
+    ['original', 'popballad', 'funk', 'auto'],
+    ['band', 'classical', 'rnb', 'auto'],
+    ['orchestra', 'stride', 'bossa', 'auto'],
+    ['piano', 'rnb', 'rnb', 'auto'],
+    ['piano', 'classical', 'plain', 'classical'],
+  ]) {
+    const old = snapshot();
+    old.mode = mode;
+    old.voices = JZ.defaultVoices();
+    old.voices.band.comp = { program: 27, set: 'fluid' };
+    Object.assign(old.opts, { genre, style: 'rnb', originalStyle: 'funk', orchestraStyle: 'bossa' });
+    const data = await JZ.readProject(JZ.packProject(old));
+    assert.equal(data.opts.style, style);
+    assert.equal(data.opts.pianoTechnique, pianoTechnique);
+    for (const key of ['genre', 'originalStyle', 'orchestraStyle']) assert.ok(!(key in data.opts));
+    assert.deepEqual(data.voices.band.comp, old.voices.band.comp);
+    if (mode === 'band') {
+      assert.equal(data.voices.band.melody.program, 4);
+      assert.equal(data.voices.band.bass.program, 33);
+    }
+    // A subsequent save in a different ensemble must not migrate again.
+    data.mode = mode === 'original' ? 'piano' : 'original';
+    const again = await JZ.readProject(JZ.packProject(data));
+    assert.deepEqual(again.opts, data.opts);
+    assert.deepEqual(again.voices, data.voices);
+  }
+});
+
+test('the shared style, tempo and piano settings round trip in every instrumentation', async () => {
+  const state = snapshot();
+  delete state.opts.genre;
+  Object.assign(state.opts, { pianoTechnique: 'newage', tempo: 83, swing: 0.37, form: 'head' });
+  for (const mode of Object.keys(JZ.MODES)) {
+    state.mode = mode;
+    for (const style of ['plain', 'rnb']) {
+      state.opts.style = style;
+      const data = await JZ.readProject(JZ.packProject(state));
+      assert.deepEqual(data.opts, state.opts);
+      assert.equal(data.mode, mode);
+    }
+  }
+  state.opts.pianoTechnique = 'constructor';
+  await assert.rejects(JZ.readProject(JZ.packProject(state)), /프로젝트/);
+});
+
+test('old band projects keep inherited MIDI instruments, including the patches added for missing parts', async () => {
+  const state = { ...snapshot(), mode: 'band', source: 'midi', input: { name: 'Combo' }, voices: JZ.defaultVoices() };
+  delete state.song;
+  state.opts.style = 'rnb';
+  state.voices.source[0] = { program: 56 };
+  const restored = await JZ.readProject(JZ.packProject(state, require('./midi-fixture.cjs')()));
+  assert.deepEqual(restored.voices.source, state.voices.source);
+  assert.deepEqual(restored.voices.ensemble, { comp: { program: 4 } });
+  assert.equal(restored.opts.style, 'rnb');
+});

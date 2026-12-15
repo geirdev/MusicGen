@@ -67,6 +67,42 @@
     for (const t of tracks) mix[JZ.mixKey(t)] ??= { ...mix[t.part] };
   }
 
+  // 예전 파일은 편성마다 다른 값을 저장했다. 저장 당시 들리던 스타일 하나만 이어받는다.
+  function restoreStyle({ opts, mode, source, voices, song }) {
+    check(has(JZ.ENSEMBLE_STYLES, opts.style));
+    if (opts.pianoTechnique == null) {
+      check(has(JZ.PIANO_GENRES, opts.genre));
+      for (const key of ['originalStyle', 'orchestraStyle']) {
+        if (opts[key] != null) check(has(JZ.ENSEMBLE_STYLES, opts[key]));
+      }
+      opts.pianoTechnique = 'auto';
+      if (mode === 'original' || mode === 'orchestra') opts.style = opts[mode + 'Style'] || 'plain';
+      if (mode === 'piano') {
+        const shared = { swing: 'swing', bossa: 'bossa', rnb: 'rnb', jazzballad: 'ballad' };
+        opts.style = shared[opts.genre] || 'plain';
+        if (opts.style === 'plain') opts.pianoTechnique = opts.genre;
+      }
+      if (mode === 'band') {
+        // 기존 스타일이 정해 주던 악기는 고정 배정으로 옮긴다. 직접 고른 악기와 원곡 트랙은 우선한다.
+        const oldPrograms = {
+          bossa: { comp: 24 }, rnb: { melody: 4, comp: 4, bass: 33 }, lofi: { melody: 4, comp: 4, bass: 38 },
+          funk: { melody: 4, comp: 7, bass: 33 }, poprock: { comp: 25, bass: 33 }, reggae: { melody: 4, comp: 27, bass: 33 },
+        }[opts.style];
+        const parts = source === 'midi' ? JZ.ARR.planEnsemble(song, mode).tracks : null;
+        for (const [part, program] of Object.entries(oldPrograms || {})) {
+          if (parts && !parts.some(t => t.id === part)) continue;
+          const settings = parts ? voices.ensemble : voices.band;
+          settings[part] ??= {};
+          settings[part].program ??= program;
+        }
+      }
+    }
+    check(opts.pianoTechnique === 'auto' || has(JZ.PIANO_GENRES, opts.pianoTechnique));
+    delete opts.genre;
+    delete opts.originalStyle;
+    delete opts.orchestraStyle;
+  }
+
   function validateSong(song) {
     check(integer(song.bars, 1, 4096) && [3, 4].includes(song.meter));
     const length = song.bars * song.meter;
@@ -118,10 +154,7 @@
     } else data.midiFile = null;
     const { source, input, opts, eq, mix, mode, seed, setKey, track } = data;
     check(['composed', 'audio', 'midi', 'demo'].includes(source) && has(JZ.MODES, mode));
-    check(has(JZ.STYLES, opts.style) && has(JZ.PIANO_GENRES, opts.genre) && has(JZ.SOUND_SETS, setKey));
-    for (const key of ['originalStyle', 'orchestraStyle']) {
-      if (opts[key] != null) check(has(JZ.ENSEMBLE_STYLES, opts[key]));
-    }
+    check(has(JZ.SOUND_SETS, setKey));
     check(integer(seed, 1, 1e9) && between(opts.impro, 0, 1) && between(opts.swing, 0, 1)
       && integer(opts.tempo, 50, 270) && ['basic', 'tension', 'reharm'].includes(opts.harmony)
       && ['head', 'solo'].includes(opts.form) && ['auto', 'two', 'walk'].includes(opts.bass));
@@ -186,6 +219,7 @@
         check(line.every(n => n.program == null || n.track < input.tracks.length));
       }
     } else delete data.song.midiTracks;
+    restoreStyle(data);
     data.audio = data.audioFile = null;
     if (source === 'audio') {
       check(file.size > offset);

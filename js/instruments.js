@@ -36,19 +36,21 @@
         id, name: (arr.piano ? hands : labels)[id], program, isDrum: id === 'drums',
       }));
 
-    $('voice-title').textContent = (original ? '원본 MIDI' : '편곡') + ' · ' + parts.length + '개 파트';
+    const target = original ? '원본 MIDI' : '편곡 · ' + JZ.ENSEMBLE_STYLES[arr.style].name;
+    $('voice-title').textContent = target + ' · ' + parts.length + '개 파트';
     $('voice-mode').hidden = original;
     $('voice-part').textContent = tracked ? '트랙 · 채널' : '파트';
-    const inherit = !original && state.midi && arr.ensemble;
+    const midiArrangement = !original && state.midi;
+    const inherit = midiArrangement && arr.ensemble;
     $('voice-help').textContent = original
       ? '원본 설정은 편곡에도 이어집니다. 피치 벤드를 들으려면 GeneralUser GS를 선택하세요.'
       : inherit ? '‘원곡’은 원본 MIDI에서 선택한 악기와 곡 중간의 악기 변경을 따릅니다. 여기서 바꾼 설정은 편곡에만 적용됩니다.'
       : '악기는 MIDI에도 저장됩니다. 가상악기는 재생과 WAV·MP3에 적용됩니다.';
     $('voice-reset').textContent = original ? '원본으로 복원' : '설정 초기화';
-    $('voice-reset').disabled = !parts.some(t => settings[t.id]) && !(inherit && voices.ensembleSet);
+    $('voice-reset').disabled = !parts.some(t => settings[t.id]) && !(midiArrangement && voices.ensembleSet);
     $('voice-reset').onclick = () => {
       for (const t of parts) delete settings[t.id];
-      if (inherit) delete voices.ensembleSet;
+      if (midiArrangement) delete voices.ensembleSet;
       onChange(original ? '원본 악기를 복원했습니다.' : '현재 편성의 기본 악기를 복원했습니다.');
     };
     const rows = $('voice-rows');

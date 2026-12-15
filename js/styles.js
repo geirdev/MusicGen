@@ -370,6 +370,6 @@
       tempo: [50, 270], swing: 0, harmony: 'basic', form: 'head' },
     ...STYLES,
   };
-  JZ.MODES = { original: '원곡 스타일', band: '재즈 스타일', orchestra: '오케스트라', piano: '피아노 솔로' };
+  JZ.MODES = { original: '원곡 악기', band: '재즈 밴드', orchestra: '오케스트라', piano: '피아노 솔로' };
   JZ.STYLE_PATTERNS = { COMP, BASS, DRUMS };
 })(typeof window !== 'undefined' ? window : globalThis);
